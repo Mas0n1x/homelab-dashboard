@@ -487,6 +487,9 @@ router.post('/invoice', (req, res) => {
       for (const r of rows) mark.run(stamp, r.id);
     })();
     saveProfile({ ...profile, nextInvoiceNumber: (profile.nextInvoiceNumber || 1) + 1 });
+    // Festhalten, damit die Geld-Seite offene und bezahlte Rechnungen kennt.
+    db.prepare(`INSERT INTO own_invoices (number, project, customer, gross_cents, currency, issued_at, due_at, entry_ids)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(invoiceNumber, project, draft.customer, Math.round(gross * 100), currency, issuedAt, dueAt, JSON.stringify(draft.entryIds));
     draft.committed = true;
   }
 
@@ -499,7 +502,14 @@ router.post('/invoice/revert', (req, res) => {
   const ids = Array.isArray(req.body?.entryIds) ? req.body.entryIds : [];
   if (ids.length === 0) return res.status(400).json({ error: 'Keine Einträge angegeben' });
   const stmt = db.prepare('UPDATE time_entries SET invoiced_at = NULL WHERE id = ?');
-  db.transaction(() => { for (const id of ids) stmt.run(id); })();
+  db.transaction(() => {
+    for (const id of ids) stmt.run(id);
+    // Zurückgenommene Rechnungen verschwinden auch von der Geld-Seite (nur unbezahlte).
+    const weg = new Set(ids);
+    for (const r of db.prepare('SELECT id, entry_ids FROM own_invoices WHERE paid_at IS NULL').all()) {
+      if (JSON.parse(r.entry_ids || '[]').some((e) => weg.has(e))) db.prepare('DELETE FROM own_invoices WHERE id = ?').run(r.id);
+    }
+  })();
   res.json({ ok: true, reverted: ids.length });
 });
 

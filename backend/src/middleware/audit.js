@@ -8,7 +8,7 @@
 import { anfrageKontext, logAudit } from '../services/audit.js';
 
 const BEREICHE = new Set(['docker', 'servers', 'services', 'maintenance', 'templates', 'minecraft',
-  'proxmox', 'files', 'shares', 'backup', 'tunnels', 'bots', 'alerts']);
+  'proxmox', 'files', 'shares', 'backup', 'tunnels', 'bots', 'alerts', 'geld', 'projekte']);
 
 const NAMEN = [
   ['POST', /^docker\/(images|volumes|system)\/prune$/, (m) => `docker.prune.${m[1]}`],
@@ -16,6 +16,16 @@ const NAMEN = [
   ['DELETE', /^docker\/images\//, () => 'image.delete'],
   ['POST', /^docker\/updates\/pull\//, () => 'image.pull'],
   ['POST', /^docker\/compose\/[^/]+\/(\w+)$/, (m) => `compose.${m[1]}`],
+  ['POST', /^geld\/buchungen$/, () => 'money.add'],
+  ['PUT', /^geld\/buchungen\//, () => 'money.update'],
+  ['DELETE', /^geld\/buchungen\//, () => 'money.delete'],
+  ['PUT', /^geld\/rechnungen\//, () => 'money.paid'],
+  ['PUT', /^geld\/einstellungen$/, () => 'money.settings'],
+  ['POST', /^projekte$/, () => 'project.add'],
+  ['PUT', /^projekte\//, () => 'project.update'],
+  ['DELETE', /^projekte\//, () => 'project.delete'],
+  ['PUT', /^alerts\/morning$/, () => 'morning.settings'],
+  ['POST', /^alerts\/morning\/send$/, () => 'morning.send'],
   ['POST', /^servers$/, () => 'server.add'],
   ['PUT', /^servers\//, () => 'server.update'],
   ['DELETE', /^servers\//, () => 'server.delete'],

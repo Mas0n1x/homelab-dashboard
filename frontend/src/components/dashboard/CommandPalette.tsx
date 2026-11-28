@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Search, ArrowRight, Box, Settings, LogOut, Zap, Command,
   Server, Terminal, FileText, Wrench, LayoutDashboard, Mail,
-  Cpu, HardDrive, ListChecks
+  Cpu, HardDrive, ListChecks, Inbox, FolderKanban, Euro,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
@@ -98,6 +98,9 @@ export function CommandPalette() {
     // Navigation
     const navItems = [
       { href: '/', label: 'Fleet Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { href: '/posteingang', label: 'Posteingang', icon: <Inbox className="w-4 h-4" /> },
+      { href: '/projekte', label: 'Projekte', icon: <FolderKanban className="w-4 h-4" /> },
+      { href: '/geld', label: 'Geld', icon: <Euro className="w-4 h-4" /> },
       { href: '/tasks', label: 'Aufgaben', icon: <ListChecks className="w-4 h-4" /> },
       { href: '/docker', label: 'Docker (Alle Server)', icon: <Box className="w-4 h-4" /> },
       { href: '/mail', label: 'Mail', icon: <Mail className="w-4 h-4" /> },

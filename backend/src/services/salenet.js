@@ -39,3 +39,19 @@ export function getRecent() {
     return { orders, contacts, ok: true };
   }, e => ({ ok: false, error: e.message, orders: [], contacts: [] }));
 }
+
+/** Abgeschlossene Bestellungen für die Geld-Seite. Wirft, wenn die Datenbank fehlt. */
+export function getPaidOrders() {
+  return withDb(
+    (db) => db.prepare("SELECT id, package_name, price, customer_name, created_at FROM orders WHERE status = 'completed'").all(),
+    (e) => { throw e; },
+  );
+}
+
+/** Offene Discord-Tickets und noch nicht bearbeitete Kündigungen. */
+export function getOpenTickets() {
+  return withDb((db) => ({
+    tickets: db.prepare("SELECT id, username, category, created_at FROM tickets WHERE status = 'open' ORDER BY created_at DESC LIMIT 30").all(),
+    cancellations: db.prepare("SELECT id, name, email, contract_type, cancel_date, created_at FROM cancellations WHERE status = 'new' ORDER BY created_at DESC LIMIT 30").all(),
+  }), { tickets: [], cancellations: [] });
+}

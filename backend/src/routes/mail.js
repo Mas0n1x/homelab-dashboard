@@ -256,20 +256,18 @@ router.get('/unread', async (req, res) => {
   }
 });
 
-// GET /unified — Posteingänge ALLER Konten zu einer Liste zusammengeführt.
-router.get('/unified', async (req, res) => {
-  try {
-    const limit = Math.min(100, Math.max(5, parseInt(req.query.limit, 10) || 40));
-    const overview = await loadOverview(req.user.id);
+/** Neueste Mails aller Posteingänge, auf Wunsch nur ungelesene. */
+export async function ladeUnified(userId, limit = 40, nurUngelesen = false) {
+    const overview = await loadOverview(userId);
 
     const perAccount = await Promise.all(overview.accounts.map(async (acc) => {
       const inbox = acc.folders.find(f => f.role === 'inbox');
       if (!inbox || acc.error) return [];
       try {
-        const result = await runJmap(authFor(req.user.id, acc.email), [
+        const result = await runJmap(authFor(userId, acc.email), [
           ['Email/query', {
             accountId: acc.accountId,
-            filter: { inMailbox: inbox.id },
+            filter: nurUngelesen ? { inMailbox: inbox.id, notKeyword: '$seen' } : { inMailbox: inbox.id },
             sort: [{ property: 'receivedAt', isAscending: false }],
             limit,
           }, '0'],
@@ -294,12 +292,17 @@ router.get('/unified', async (req, res) => {
       }
     }));
 
-    const merged = perAccount
+    return perAccount
       .flat()
       .sort((a, b) => String(b.receivedAt || '').localeCompare(String(a.receivedAt || '')))
       .slice(0, limit);
+}
 
-    res.json({ emails: merged });
+// GET /unified — Posteingänge ALLER Konten zu einer Liste zusammengeführt.
+router.get('/unified', async (req, res) => {
+  try {
+    const limit = Math.min(100, Math.max(5, parseInt(req.query.limit, 10) || 40));
+    res.json({ emails: await ladeUnified(req.user.id, limit) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

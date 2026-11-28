@@ -18,8 +18,10 @@ import {
   Bot,
   KeyRound,
   Bell,
-  Menu, X,
+  Menu, X, Inbox, FolderKanban, Euro,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { getPosteingang } from '@/lib/zentrale';
 import { clsx } from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useServerStore } from '@/stores/serverStore';
@@ -49,6 +51,14 @@ const SERVER_SUB_NAV: ServerSubNav[] = [
 
 // Werkzeuge nach Aufgabe gruppiert statt als flache Liste von zehn Punkten.
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'Zentrale',
+    items: [
+      { href: '/posteingang', label: 'Posteingang', icon: <Inbox className="w-4 h-4" /> },
+      { href: '/projekte', label: 'Projekte', icon: <FolderKanban className="w-4 h-4" /> },
+      { href: '/geld', label: 'Geld', icon: <Euro className="w-4 h-4" /> },
+    ],
+  },
   {
     label: 'Betrieb',
     items: [
@@ -86,8 +96,9 @@ function useNavBadges() {
   const { total: unreadMail } = useMailUnread();
   const { data } = useAttention();
   const alarme = data ? data.counts.critical + data.counts.warning : 0;
+  const { data: eingang } = useQuery({ queryKey: ['posteingang'], queryFn: () => getPosteingang(), refetchInterval: 300000, staleTime: 60000 });
   return (href: string): number | undefined =>
-    href === '/mail' ? unreadMail : href === '/alerts' ? alarme : undefined;
+    href === '/posteingang' ? eingang?.offen : href === '/mail' ? unreadMail : href === '/alerts' ? alarme : undefined;
 }
 
 export function Sidebar() {
@@ -418,6 +429,7 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
   // Terminal sind über das Menü einen Tipp entfernt.
   const MOBILE_NAV: { href: string; label: string; icon: React.ReactNode; badge?: number }[] = [
     { href: '/', label: 'Fleet', icon: <LayoutDashboard className="w-5 h-5" /> },
+    { href: '/posteingang', label: 'Eingang', icon: <Inbox className="w-5 h-5" /> },
     { href: '/tasks', label: 'Aufgaben', icon: <ListChecks className="w-5 h-5" /> },
     { href: '/mail', label: 'Mail', icon: <Mail className="w-5 h-5" />, badge: unread },
   ];

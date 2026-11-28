@@ -390,6 +390,53 @@ export function initDatabase() {
     );
   `);
 
+  // Zentrale: Projekte, Buchungen, eigene Rechnungen und der Zustand im Posteingang.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      description TEXT DEFAULT '',
+      color TEXT DEFAULT '#6366f1',
+      compose TEXT DEFAULT '[]',
+      repos TEXT DEFAULT '[]',
+      links TEXT DEFAULT '[]',
+      sources TEXT DEFAULT '[]',
+      sort_order INTEGER DEFAULT 999,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS money_entries (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL,
+      category TEXT DEFAULT 'Sonstiges',
+      project_id TEXT,
+      interval TEXT NOT NULL DEFAULT 'einmalig',
+      date TEXT NOT NULL,
+      end_date TEXT,
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS own_invoices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      number TEXT NOT NULL,
+      project TEXT DEFAULT '',
+      customer TEXT DEFAULT '',
+      gross_cents INTEGER NOT NULL,
+      currency TEXT DEFAULT 'EUR',
+      issued_at TEXT NOT NULL,
+      due_at TEXT,
+      paid_at TEXT,
+      entry_ids TEXT DEFAULT '[]'
+    );
+    CREATE TABLE IF NOT EXISTS inbox_state (
+      ref TEXT PRIMARY KEY,
+      state TEXT NOT NULL,
+      until TEXT,
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
   // Freigabelinks (Dateien > Teilen): öffentlicher Download per unratbarem Token.
   db.exec(`
     CREATE TABLE IF NOT EXISTS shares (

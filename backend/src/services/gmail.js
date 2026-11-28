@@ -181,7 +181,7 @@ async function emailQuery(email, password, args) {
     search = { gmraw: filter.text };
   } else {
     path = filter.inMailbox;
-    search = { all: true };
+    search = filter.notKeyword === '$seen' ? { seen: false } : { all: true };
   }
   if (!path) return { accountId: GMAIL_ACCOUNT_ID, ids: [], total: 0, position, queryState: '0', canCalculateChanges: false };
 

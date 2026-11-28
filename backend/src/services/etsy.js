@@ -337,6 +337,42 @@ export async function holeBestellungen({ force = false } = {}) {
 }
 
 /** Zustand für die Einstellungen: eingerichtet? verbunden? welcher Shop? */
+const umsatzCache = new Map();
+
+/** Bezahlte Bestellungen eines Jahres (abzüglich Rückerstattungen), eine Stunde zwischengespeichert. */
+export async function holeUmsatzJahr(jahr) {
+  const alt = umsatzCache.get(jahr);
+  if (alt && Date.now() - alt.at < 60 * 60 * 1000) return alt.daten;
+
+  const tokens = await holeGueltigesToken();
+  if (!tokens) return null; // nicht verbunden
+  const shopId = tokens.shopId || (await ermittleShop(tokens.accessToken))?.shop_id;
+  if (!shopId) throw new Error('Kein Shop zu diesem Etsy-Konto gefunden');
+
+  const von = Math.floor(Date.UTC(jahr, 0, 1) / 1000) - 86400;
+  const bis = Math.floor(Date.UTC(jahr + 1, 0, 1) / 1000);
+  const daten = [];
+  for (let offset = 0; offset < 5000; offset += 100) {
+    const seite = await etsyGet(`/shops/${shopId}/receipts?was_paid=true&min_created=${von}&max_created=${bis}&limit=100&offset=${offset}`, tokens.accessToken);
+    for (const r of (seite.results || []).filter(istAktiv)) {
+      const teiler = Number(r.grandtotal?.divisor || 100);
+      const erstattet = (r.refunds || [])
+        .filter((x) => String(x.status || '').toUpperCase() === 'SUCCESS')
+        .reduce((summe, x) => summe + Number(x.amount?.amount ?? 0), 0);
+      daten.push({
+        id: r.receipt_id,
+        at: new Date(r.create_timestamp * 1000).toISOString(),
+        amount: (Number(r.grandtotal?.amount ?? 0) - erstattet) / teiler,
+        currency: r.grandtotal?.currency_code || 'EUR',
+        buyer: r.name || 'Unbekannt',
+      });
+    }
+    if ((seite.results || []).length < 100) break;
+  }
+  umsatzCache.set(jahr, { daten, at: Date.now() });
+  return daten;
+}
+
 export function holeStatus() {
   const tokens = ladeTokens();
   return {

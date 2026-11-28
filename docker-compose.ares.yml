@@ -57,6 +57,8 @@ services:
       - PORTFOLIO_API_URL=${PORTFOLIO_API_URL:-http://host.docker.internal:3000}
       # Lesender Dienst-Schlüssel des Portfolios (dort SERVICE_API_KEY).
       - PORTFOLIO_API_KEY=${PORTFOLIO_API_KEY:?PORTFOLIO_API_KEY muss in der .env gesetzt sein (SERVICE_API_KEY des Portfolios)}
+      # Optional: ohne Token nur öffentliche Repos und 60 GitHub-Abfragen je Stunde
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
       # Alter Weg über das Admin-Passwort — nur noch Fallback, darf leer bleiben.
       - PORTFOLIO_PASSWORD=${PORTFOLIO_PASSWORD:-}
       # Ein-Klick-Admin-Zugänge (Seite „Zugänge"). Je Ziel dasselbe Geheimnis

@@ -7,10 +7,37 @@ import { Router } from 'express';
 import * as alerting from '../services/alerting.js';
 import { getDb } from '../services/database.js';
 import { logAudit } from '../services/audit.js';
+import { getBericht, setBericht, baueBericht, sendeBericht } from '../services/morgenbericht.js';
 
 const router = Router();
 
 // Zustellung: Ruhezeit, Tagesübersicht und Art je Ereignis
+// Morgenbericht
+router.get('/morning', (req, res) => res.json(getBericht()));
+router.put('/morning', (req, res) => {
+  try {
+    res.json(setBericht(req.body || {}));
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+router.get('/morning/preview', async (req, res) => {
+  try {
+    res.json(await baueBericht(req.user.id));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+router.post('/morning/send', async (req, res) => {
+  try {
+    const ergebnis = await sendeBericht(req.user.id);
+    if (!ergebnis.sent) return res.status(400).json({ error: ergebnis.total ? 'Zustellung fehlgeschlagen' : 'Kein aktiver Kanal ausgewählt' });
+    res.json(ergebnis);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/delivery', (req, res) => {
   try {
     res.json(alerting.getZustellung());

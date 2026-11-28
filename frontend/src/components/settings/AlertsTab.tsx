@@ -16,6 +16,7 @@ import type { AlertChannel } from '@/lib/types';
 import { SectionHeader, Toggle } from './ui';
 import { EVENT_OPTIONS } from './events';
 import { DeliveryCard } from './DeliveryCard';
+import { MorningCard } from './MorningCard';
 
 export function AlertsTab() {
   const queryClient = useQueryClient();
@@ -168,6 +169,8 @@ export function AlertsTab() {
         </GlassCard>
 
         <DeliveryCard />
+
+        <MorningCard />
 
         {history && history.length > 0 && (
           <GlassCard>

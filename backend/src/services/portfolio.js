@@ -148,6 +148,9 @@ export async function getRequests() {
   }
 }
 
+/** Wie getInvoices/getAppointments, aber Fehler bleiben sichtbar statt als leere Liste. */
+export const ladeStreng = (pfad) => fetchPortfolio(pfad);
+
 export async function getInvoices() {
   try {
     return await fetchPortfolio('/api/invoices') || [];
