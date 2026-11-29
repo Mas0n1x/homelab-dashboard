@@ -63,18 +63,19 @@ export default function PortfolioPage() {
     confirmed: 'Bestätigt',
   };
 
+  // Die Portfolio-API liefert deutsche Statuswerte
   const invoiceStatusColors: Record<string, string> = {
-    paid: 'text-emerald-400',
-    open: 'text-amber-400',
-    overdue: 'text-red-400',
-    cancelled: 'text-white/50',
+    bezahlt: 'text-emerald-400',
+    offen: 'text-amber-400',
+    'überfällig': 'text-red-400',
+    storniert: 'text-white/50',
   };
 
   const invoiceStatusLabels: Record<string, string> = {
-    paid: 'Bezahlt',
-    open: 'Offen',
-    overdue: 'Überfällig',
-    cancelled: 'Storniert',
+    bezahlt: 'Bezahlt',
+    offen: 'Offen',
+    'überfällig': 'Überfällig',
+    storniert: 'Storniert',
   };
 
   // Revenue chart data
@@ -231,7 +232,7 @@ export default function PortfolioPage() {
                   <p className="text-xs text-white/50">{inv.customer_name}</p>
                 </div>
                 <div className="text-right flex-shrink-0 ml-3">
-                  <p className="text-sm font-medium">{formatCurrency(inv.amount)}</p>
+                  <p className="text-sm font-medium">{formatCurrency(inv.total ?? inv.amount)}</p>
                   <span className={`text-[11px] font-medium ${invoiceStatusColors[inv.status] || 'text-white/55'}`}>
                     {invoiceStatusLabels[inv.status] || inv.status}
                   </span>

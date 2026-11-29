@@ -189,6 +189,7 @@ export interface PortfolioInvoice {
   invoice_number: string
   customer_name: string
   amount: number
+  total?: number
   status: string
   due_date: string
   created_at: string
