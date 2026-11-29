@@ -430,6 +430,10 @@ function createPortfolioRouter(bot) {
   router.post('/events', async (req, res) => {
     try {
       const { type } = req.body || {};
+      // Statusprüfung aus dem Portfolio-Admin: postet nichts
+      if (type === 'ping') {
+        return res.json({ success: true, connected: !!bot.isConnected, channel: !!bot.getConfig('channel_requests') });
+      }
       if (type === 'request') {
         await bot.sendRequestNotification(req.body.request || {}, req.body.customer || {});
       } else if (type === 'alert') {
