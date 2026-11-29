@@ -18,7 +18,7 @@ export async function getProcessList(serverId) {
     const client = glances;
     // Glances processlist endpoint returns all processes
     const baseUrl = serverManager.getConnection(serverId)?.config?.glances_url || process.env.GLANCES_URL || 'http://localhost:61208';
-    const response = await fetch(`${baseUrl}/api/4/processlist`);
+    const response = await glancesFetch(baseUrl, '/api/4/processlist');
     if (!response.ok) throw new Error(`Glances error: ${response.status}`);
     const processes = await response.json();
 
@@ -54,8 +54,8 @@ export async function getNetworkConfig(serverId) {
 
   try {
     const [networkResp, ipResp] = await Promise.all([
-      fetch(`${baseUrl}/api/4/network`),
-      fetch(`${baseUrl}/api/4/ip`).catch(() => null),
+      glancesFetch(baseUrl, '/api/4/network'),
+      glancesFetch(baseUrl, '/api/4/ip').catch(() => null),
     ]);
 
     if (!networkResp.ok) throw new Error(`Glances error: ${networkResp.status}`);
@@ -93,8 +93,8 @@ export async function getDiskHealth(serverId) {
 
   try {
     const [fsResp, diskioResp] = await Promise.all([
-      fetch(`${baseUrl}/api/4/fs`),
-      fetch(`${baseUrl}/api/4/diskio`).catch(() => null),
+      glancesFetch(baseUrl, '/api/4/fs'),
+      glancesFetch(baseUrl, '/api/4/diskio').catch(() => null),
     ]);
 
     if (!fsResp.ok) throw new Error(`Glances error: ${fsResp.status}`);
@@ -134,7 +134,7 @@ export async function getSystemdServices(serverId) {
 
   try {
     // Glances has a services plugin if configured
-    const response = await fetch(`${baseUrl}/api/4/services`);
+    const response = await glancesFetch(baseUrl, '/api/4/services');
     if (!response.ok) {
       // Services plugin may not be enabled - return empty
       return [];
@@ -219,6 +219,19 @@ export async function getUpdateStatus(serverId) {
       error: error.message,
     };
   }
+}
+
+// fetch() lehnt URLs mit Zugangsdaten ab: Benutzer und Passwort deshalb als
+// Header mitschicken. Sonst landet das Passwort auch in Fehlermeldung und Log.
+function glancesFetch(baseUrl, endpoint) {
+  const u = new URL(baseUrl);
+  const headers = {};
+  let url = baseUrl;
+  if (u.username || u.password) {
+    headers.Authorization = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');
+    url = u.origin;
+  }
+  return fetch(`${url}${endpoint}`, { headers, signal: AbortSignal.timeout(8000) });
 }
 
 // Helper to get glances base URL for a server
