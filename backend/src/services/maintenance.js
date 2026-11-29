@@ -185,12 +185,14 @@ export async function getUpdateStatus(serverId) {
     // Execute apt list --upgradable in the container
     const container = docker.getContainer(maintenanceContainer.Id);
     const exec = await container.exec({
-      Cmd: ['sh', '-c', 'apt list --upgradable 2>/dev/null || apk list --upgradable 2>/dev/null || echo "no-package-manager"'],
+      Cmd: ['sh', '-c', 'apt -o APT::Color=0 list --upgradable 2>/dev/null || apk list --upgradable 2>/dev/null || echo "no-package-manager"'],
       AttachStdout: true,
-      AttachStderr: true,
+      // Mit TTY kommt reiner Text. Ohne stellt Docker jedem Block einen
+      // 8-Byte-Kopf voran, der als Müll in den Paketnamen landete.
+      Tty: true,
     });
 
-    const stream = await exec.start({ Detach: false });
+    const stream = await exec.start({ Detach: false, Tty: true });
     const output = await new Promise((resolve) => {
       let data = '';
       stream.on('data', (chunk) => { data += chunk.toString(); });
