@@ -6,34 +6,45 @@
 'use client';
 
 import { Server, Thermometer, Box, WifiOff } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import * as api from '@/lib/api';
+import { Sparkline } from '@/components/ui/Sparkline';
 import { motion } from 'framer-motion';
 import { clsx } from 'clsx';
 import { zahl } from '@/lib/formatters';
 import { LEVEL_HEX, LEVEL_TEXT, type Level } from '@/lib/health';
 import type { ServerData } from '@/stores/fleetStore';
-import type { Server as ServerType } from '@/lib/types';
+import type { Server as ServerType, MetricSample } from '@/lib/types';
 import { useServerMetrics } from './useServerMetrics';
 import { StatusBadges, kurzeLaufzeit, relativeTime, useCardNav, useFirstTime, useTunnel } from './serverCardShared';
 
-function MetricRow({ label, percent, level, right, animate }: {
-  label: string; percent: number | null; level: Level; right: string; animate: boolean;
+function MetricRow({ label, percent, level, right, animate, series }: {
+  label: string; percent: number | null; level: Level; right: string; animate: boolean; series?: number[];
 }) {
   const color = LEVEL_HEX[level];
   return (
-    <div className="grid grid-cols-[3.25rem_1fr_auto] items-center gap-2.5">
-      <span className="text-[11px] uppercase tracking-wider text-white/55">{label}</span>
-      <div className="h-2 rounded-full bg-white/[0.07] overflow-hidden" style={{ color }}>
-        {percent != null && (
-          <motion.div
-            className="h-full rounded-full bar-glow"
-            style={{ background: `linear-gradient(90deg, ${color}99, ${color})` }}
-            initial={animate ? { width: 0 } : false}
-            animate={{ width: `${Math.min(percent, 100)}%` }}
-            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          />
+    <div className="grid grid-cols-[2.9rem_1fr_2.6rem] items-end gap-2">
+      <span className="text-[11px] uppercase tracking-wider text-white/55 pb-[1px]">{label}</span>
+      {/* Verlauf der letzten Stunde als Fläche, darunter der aktuelle Füllstand als Balken. */}
+      <div className="relative h-7 rounded-md overflow-hidden bg-white/[0.035]" style={{ color }}>
+        {series && series.length > 1 && (
+          <div className="absolute inset-x-0 top-0 opacity-90" aria-hidden>
+            <Sparkline data={series} color={color} height={24} strokeWidth={1.25} min={0} max={100} />
+          </div>
         )}
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/[0.07]">
+          {percent != null && (
+            <motion.div
+              className="h-full rounded-full bar-glow"
+              style={{ background: `linear-gradient(90deg, ${color}99, ${color})` }}
+              initial={animate ? { width: 0 } : false}
+              animate={{ width: `${Math.min(percent, 100)}%` }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+            />
+          )}
+        </div>
       </div>
-      <span className={clsx('text-[12px] font-medium tabular-nums w-[4.5rem] text-right', percent == null ? 'text-white/45' : LEVEL_TEXT[level])}>{right}</span>
+      <span className={clsx('text-[12px] font-medium tabular-nums text-right pb-[1px] whitespace-nowrap', percent == null ? 'text-white/45' : LEVEL_TEXT[level])}>{right}</span>
     </div>
   );
 }
@@ -45,6 +56,14 @@ export function ServerCompactCard({ server, data, index }: { server: ServerType;
   const nav = useCardNav(server);
   const erste = useFirstTime(`compact:${server.id}`);
   const lastContact = relativeTime(server.lastSeen);
+  // Gleicher Schlüssel wie die Detailkarte → react-query holt den Verlauf je Server nur einmal.
+  const { data: verlauf } = useQuery<MetricSample[]>({
+    queryKey: ['metrics', server.id],
+    queryFn: () => api.getMetrics(server.id, 60) as Promise<MetricSample[]>,
+    refetchInterval: 30000,
+    enabled: m.isOnline,
+  });
+  const reihe = (k: 'cpu' | 'mem' | 'disk') => (verlauf ?? []).map(x => x[k] ?? 0);
 
   return (
     <motion.div
@@ -97,9 +116,9 @@ export function ServerCompactCard({ server, data, index }: { server: ServerType;
           ) : (
             <>
               <div className="space-y-2.5">
-                <MetricRow label="CPU" percent={m.cpu} level={m.levels.cpu} right={`${zahl(m.cpu, 0)} %`} animate={erste} />
-                <MetricRow label="RAM" percent={m.memFehlt ? null : m.mem} level={m.levels.ram} right={m.memFehlt ? 'n. v.' : `${zahl(m.mem, 0)} %`} animate={erste} />
-                <MetricRow label="Platte" percent={m.diskFehlt ? null : m.disk} level={m.levels.disk} right={m.disk == null || m.diskFehlt ? 'n. v.' : `${zahl(m.disk, 0)} %`} animate={erste} />
+                <MetricRow label="CPU" percent={m.cpu} level={m.levels.cpu} right={`${zahl(m.cpu, 0)} %`} animate={erste} series={reihe('cpu')} />
+                <MetricRow label="RAM" percent={m.memFehlt ? null : m.mem} level={m.levels.ram} right={m.memFehlt ? 'n. v.' : `${zahl(m.mem, 0)} %`} animate={erste} series={m.memFehlt ? undefined : reihe('mem')} />
+                <MetricRow label="Platte" percent={m.diskFehlt ? null : m.disk} level={m.levels.disk} right={m.disk == null || m.diskFehlt ? 'n. v.' : `${zahl(m.disk, 0)} %`} animate={erste} series={m.diskFehlt ? undefined : reihe('disk')} />
               </div>
               <div className="mt-auto pt-3 border-t border-white/[0.05] grid grid-cols-[auto_auto_1fr] gap-x-3 text-[12px] tabular-nums">
                 <span className={clsx('flex items-center gap-1.5', m.temp != null ? LEVEL_TEXT[m.levels.temp] : 'text-white/45')} title="Temperatur">

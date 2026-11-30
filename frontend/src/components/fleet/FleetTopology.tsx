@@ -15,6 +15,7 @@ import { ServerNodeCard } from './ServerNodeCard';
 import { ServerCompactCard } from './ServerCompactCard';
 import { ServerListRow, ServerListHeader } from './ServerListRow';
 import { berechneMetriken } from './useServerMetrics';
+import { ServerKartenSkeleton } from '@/components/ui/Skeleton';
 
 type View = 'kompakt' | 'detail' | 'liste';
 type Sort = 'problem' | 'name' | 'standard';
@@ -103,7 +104,11 @@ export function FleetTopology() {
         </label>
       </div>
 
-      {view === 'liste' ? (
+      {count === 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {[0, 1, 2].map(i => <ServerKartenSkeleton key={i} />)}
+        </div>
+      ) : view === 'liste' ? (
         <div className="glass-card">
           <div className="relative z-10">
             <ServerListHeader />

@@ -12,6 +12,8 @@ import { useFleetStore } from '@/stores/fleetStore';
 import { useServerStore } from '@/stores/serverStore';
 
 import { istErreichbar, zahl } from '@/lib/formatters';
+import { Zaehler } from '@/components/ui/Zaehler';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { DEFAULT_LIMITS, LEVEL_TEXT, level } from '@/lib/health';
 function formatBytes(bytes: number): string {
   const gb = bytes / (1024 * 1024 * 1024);
@@ -56,7 +58,7 @@ export function FleetSummaryBar() {
     {
       icon: <Wifi className="w-4 h-4" />,
       label: 'Server online',
-      value: `${onlineCount}/${servers.length}`,
+      value: <><Zaehler wert={onlineCount} />/{servers.length}</>,
       color: onlineCount === servers.length ? 'text-emerald-400' : 'text-amber-400',
       bg: onlineCount === servers.length ? 'bg-emerald-500/15' : 'bg-amber-500/15',
       tone: onlineCount === servers.length ? '16,185,129' : '245,158,11',
@@ -65,7 +67,7 @@ export function FleetSummaryBar() {
     {
       icon: <Cpu className="w-4 h-4" />,
       label: 'Ø CPU',
-      value: `${zahl(avgCpu, 1)} %`,
+      value: <Zaehler wert={avgCpu} nachkomma={1} suffix=" %" />,
       // gleiche Stufen wie Karten und Alarme (Schwelle − 15 Punkte = Warnung)
       color: LEVEL_TEXT[level(avgCpu, DEFAULT_LIMITS.cpu)],
       bg: { ok: 'bg-emerald-500/15', warn: 'bg-amber-500/15', crit: 'bg-red-500/15' }[level(avgCpu, DEFAULT_LIMITS.cpu)],
@@ -77,7 +79,7 @@ export function FleetSummaryBar() {
       label: 'RAM gesamt',
       // Einheit nur einmal — „9.4 GB / 19.8 GB" wurde in der Mobil-Kachel abgeschnitten.
       value: totalMem > 0
-        ? `${zahl(usedMem / 1024 ** 3, 1)} / ${zahl(totalMem / 1024 ** 3, 1)} GB`
+        ? <><Zaehler wert={usedMem / 1024 ** 3} nachkomma={1} /> / {zahl(totalMem / 1024 ** 3, 1)} GB</>
         : 'n. v.',
       color: 'text-purple-400',
       bg: 'bg-purple-500/15',
@@ -87,7 +89,7 @@ export function FleetSummaryBar() {
     {
       icon: <Box className="w-4 h-4" />,
       label: 'Container',
-      value: `${runningContainers}/${totalContainers}`,
+      value: <><Zaehler wert={runningContainers} />/{totalContainers}</>,
       color: 'text-cyan-400',
       bg: 'bg-cyan-500/15',
       tone: '6,182,212',
@@ -95,27 +97,36 @@ export function FleetSummaryBar() {
     },
   ];
 
+  if (servers.length === 0) {
+    return (
+      <div className="glass-card-elevated grid grid-cols-2 lg:grid-cols-4 gap-4 p-4" aria-hidden="true">
+        {[0, 1, 2, 3].map(i => <div key={i} className="space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-5 w-24" /><Skeleton className="h-1" /></div>)}
+      </div>
+    );
+  }
+
+  // Eine zusammenhängende Leiste statt vier einzelner Kacheln: weniger Rahmen, gleiche Aussage.
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="glass-card-elevated grid grid-cols-2 lg:grid-cols-4 [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-white/[0.06] lg:[&>*:nth-child(n+3)]:border-t-0 [&>*:nth-child(even)]:border-l [&>*:nth-child(even)]:border-white/[0.06] lg:[&>*:nth-child(n+2)]:border-l lg:[&>*:nth-child(n+2)]:border-white/[0.06]">
       {stats.map((stat, i) => (
         <motion.div
           key={stat.label}
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
           style={{ '--tone': stat.tone } as React.CSSProperties}
-          className="glass-card-elevated stat-tile p-4 min-w-0"
+          className="px-4 py-3 min-w-0"
         >
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center flex-shrink-0`} style={{ boxShadow: `0 0 18px -4px rgba(${stat.tone},0.6)` }}>
+          <div className="flex items-center gap-2.5">
+            <div className={`hidden sm:flex w-8 h-8 rounded-lg ${stat.bg} items-center justify-center flex-shrink-0`} style={{ boxShadow: `0 0 14px -4px rgba(${stat.tone},0.6)` }}>
               <span className={stat.color}>{stat.icon}</span>
             </div>
             <div className="min-w-0">
               <p className="text-[11px] uppercase tracking-wider text-white/55 truncate">{stat.label}</p>
-              <p className={`text-lg leading-tight font-semibold tabular-nums truncate ${stat.color}`}>{stat.value}</p>
+              <p className={`text-base leading-tight font-semibold tabular-nums truncate ${stat.color}`}>{stat.value}</p>
             </div>
           </div>
-          <div className="mt-3 h-1 rounded-full bg-white/[0.07] overflow-hidden">
+          <div className="mt-2.5 h-[3px] rounded-full bg-white/[0.07] overflow-hidden">
             <motion.div
               className={`h-full rounded-full bar-glow ${stat.color}`}
               style={{ background: `linear-gradient(90deg, rgba(${stat.tone},0.55), rgb(${stat.tone}))` }}

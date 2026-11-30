@@ -83,7 +83,7 @@ export function TodayWidget() {
 
   return (
     <GlassCard>
-      <div className="flex items-center justify-between gap-3 mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
         <div className="min-w-0">
           <h2 className="text-base font-semibold truncate">{begruessung}, Mas0n1x</h2>
           <p className="text-[12px] text-white/50 mt-0.5">
@@ -124,7 +124,8 @@ export function TodayWidget() {
         </Link>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+      {/* xl: das Widget sitzt in der schmalen Seitenspalte der Startseite → wieder 2 Spalten */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-2 gap-2">
         <Kachel
           href="/tasks"
           icon={<CalendarDays className="w-3.5 h-3.5 text-amber-400" />}
@@ -155,7 +156,7 @@ export function TodayWidget() {
           icon={<Euro className="w-3.5 h-3.5 text-emerald-400" />}
           ton="bg-emerald-500/10"
           wert={formatMoney(offenerBetrag)}
-          label="nicht abgerechnet"
+          label="unabgerechnet"
           zusatz="letzte 90 Tage"
         />
       </div>
