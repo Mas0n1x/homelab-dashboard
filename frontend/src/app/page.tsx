@@ -5,10 +5,9 @@
  */
 'use client';
 
-import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
-import { FleetTopology } from '@/components/fleet/FleetTopology';
+import { ServerTable } from '@/components/fleet/ServerTable';
 import { FleetSummaryBar } from '@/components/fleet/FleetSummaryBar';
 import { FleetBentoGrid } from '@/components/fleet/FleetBentoGrid';
 import { AttentionCenter } from '@/components/dashboard/AttentionCenter';
@@ -18,7 +17,6 @@ import { ChangesWidget } from '@/components/dashboard/ChangesWidget';
 import { ImageUpdatesWidget } from '@/components/dashboard/ImageUpdatesWidget';
 import { DiskForecastWidget } from '@/components/dashboard/DiskForecastWidget';
 import { ShopWidget } from '@/components/dashboard/ShopWidget';
-import { ProxmoxFleetPanel } from '@/components/fleet/ProxmoxFleetPanel';
 import { MemoryTrendWidget } from '@/components/dashboard/MemoryTrendWidget';
 import { FleetActions } from '@/components/fleet/FleetActions';
 import { useFleetWebSocket } from '@/hooks/useFleetWebSocket';
@@ -39,33 +37,10 @@ export default function FleetOverviewPage() {
   return (
     <PageTransition>
       <div className="space-y-6">
-        {/* Kopf: das Wetter wohnt in der Kopfleiste — hier gehört die Bühne der Flotte.
-            Die frühere „Alle Systeme laufen"-Pille ist im AttentionCenter aufgegangen (gleiche Aussage). */}
-        <div className="relative">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-10 -left-10 w-72 h-40 rounded-full blur-3xl opacity-60"
-            style={{ background: 'radial-gradient(closest-side, rgba(var(--accent-rgb),0.28), transparent)' }}
-          />
-          <div className="relative">
-            <motion.h1
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="text-3xl font-bold tracking-tight"
-            >
-              Fleet <span className="text-gradient">Übersicht</span>
-            </motion.h1>
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.4, delay: 0.1 }}
-              className="text-sm text-white/55 mt-1"
-            >
-              Alle Server auf einen Blick
-            </motion.p>
-          </div>
-        </div>
+        {/* Kopf: das Wetter wohnt in der Kopfleiste — hier gehört die Bühne der Flotte. */}
+        <h1 className="text-2xl font-bold tracking-tight">
+          Fleet <span className="text-gradient">Übersicht</span>
+        </h1>
 
         {/* Status-Band: „läuft alles?" und die Flotten-Kennzahlen als zusammengehörige Einheit. */}
         <div className="space-y-2">
@@ -91,19 +66,16 @@ export default function FleetOverviewPage() {
                   </button>
                 </div>
               </div>
-              <FleetTopology />
+              <ServerTable />
             </div>
-
-            {/* Proxmox: Host und Gäste mit Schnellaktionen */}
-            <div className="order-2"><ProxmoxFleetPanel /></div>
 
             {/* Betrieb — Änderungen, veraltete Images, Platten-Prognose, RAM-Trend.
                 Alle melden sich sonst nicht von selbst: ein abgeräumter Dienst,
                 ein seit Monaten nicht aktualisiertes Image, eine volllaufende
                 Platte und ein schleichendes Speicherleck fallen erst auf, wenn es weh tut.
                 Zugeklappt verrät die Zusammenfassung im Kopf, ob etwas ansteht. */}
-            <div className="order-4">
-              <CollapsibleSection id="betrieb" title="Betrieb" summary={betrieb.text} ton={betrieb.ton}>
+            <div className="order-2">
+              <CollapsibleSection id="betrieb" startZu title="Betrieb" summary={betrieb.text} ton={betrieb.ton}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 [&>*]:h-full">
                   <ChangesWidget />
                   <ImageUpdatesWidget />
@@ -113,8 +85,8 @@ export default function FleetOverviewPage() {
               </CollapsibleSection>
             </div>
 
-            <div className="order-5">
-              <CollapsibleSection id="widgets" title="Widgets">
+            <div className="order-4">
+              <CollapsibleSection id="widgets" startZu title="Widgets">
                 <FleetBentoGrid />
               </CollapsibleSection>
             </div>

@@ -23,12 +23,15 @@ const TON: Record<Ton, string> = {
  * gespeichert). Die Zusammenfassung steht im Kopf — auch zugeklappt sieht man
  * also, ob etwas Aufmerksamkeit braucht.
  */
-export function CollapsibleSection({ id, title, summary, ton = 'neutral', children }: {
-  id: string; title: string; summary?: string | null; ton?: Ton; children: React.ReactNode;
+export function CollapsibleSection({ id, title, summary, ton = 'neutral', startZu = false, children }: {
+  id: string; title: string; summary?: string | null; ton?: Ton; startZu?: boolean; children: React.ReactNode;
 }) {
   const key = `abschnitt:${id}`;
-  const [offen, setOffen] = useState(true);
-  useEffect(() => { if (localStorage.getItem(key) === 'zu') setOffen(false); }, [key]);
+  const [offen, setOffen] = useState(!startZu);
+  useEffect(() => {
+    const v = localStorage.getItem(key);
+    if (v) setOffen(v === 'auf');
+  }, [key]);
   const umschalten = () => setOffen(o => { localStorage.setItem(key, o ? 'zu' : 'auf'); return !o; });
 
   return (

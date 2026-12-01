@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useState, type KeyboardEvent } from 'react';
+import type { KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Cloud, Eye, Wrench } from 'lucide-react';
@@ -57,19 +57,6 @@ export function daysUntil(iso?: string | null): number | null {
   const d = new Date(iso).getTime();
   if (isNaN(d)) return null;
   return Math.ceil((d - Date.now()) / (1000 * 60 * 60 * 24));
-}
-
-// Einlauf-Animationen nur beim ersten Erscheinen einer Karte. Wer von einer
-// Unterseite zurücknavigiert, soll die Flotte sofort sehen und nicht noch einmal
-// zusehen, wie sich Ringe und Balken füllen.
-const gesehen = new Set<string>();
-export function useFirstTime(key: string): boolean {
-  const [erste] = useState(() => {
-    const neu = !gesehen.has(key);
-    gesehen.add(key);
-    return neu;
-  });
-  return erste;
 }
 
 /** Klickbare Karte, die auch per Tastatur (Tab, Enter, Leertaste) bedienbar ist. */
