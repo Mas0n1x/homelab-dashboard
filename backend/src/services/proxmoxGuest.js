@@ -14,13 +14,14 @@
 // /proc/meminfo zählen den als „belegt" — die Karte stünde dauerhaft bei 100 %. Als genutzt gilt
 // deshalb: gesamt − verfügbar − freigebbarer ARC (Größe − Minimum).
 //
-// TrueNAS-REST statt Gast-Agent: TrueNAS bringt den QEMU-Gast-Agent nicht mit. Sind TRUENAS_URL und
+// TrueNAS-API statt Gast-Agent: TrueNAS bringt den QEMU-Gast-Agent nicht mit. Sind TRUENAS_URL und
 // TRUENAS_API_KEY gesetzt (und ist es die VM TRUENAS_VMID, Standard 102), kommen RAM, Pools und
-// Laufzeit von dort (`/system/info`, `/pool`, `/boot/get_state`, `reporting/netdata_get_data`).
+// Laufzeit von dort (`system.info`, `pool.query`, `boot.get_state`, `reporting.netdata_get_data`),
+// über eine dauerhafte Verbindung (truenasClient.js).
 //
 // Eingetragen wird ein solcher Server mit glances_url = "proxmox://<vmid>".
-import https from 'node:https';
 import { pve, istKonfiguriert } from './proxmox.js';
+import { createTruenasClient } from './truenasClient.js';
 
 const CACHE_MS = 5000;
 const AGENT_WARTEN_MS = 6000;
@@ -48,41 +49,24 @@ function laufzeit(sekunden) {
   return t > 0 ? `${t} day${t === 1 ? '' : 's'}, ${rest}` : rest;
 }
 
-// Eigene Zertifikate (TrueNAS-Web-UI) sind selbstsigniert; fetch kann das nicht abschalten.
-function truenasAnfrage(basis, key, pfad, body) {
-  return new Promise((resolve, reject) => {
-    const url = new URL(`/api/v2.0${pfad}`, basis);
-    const daten = body ? JSON.stringify(body) : null;
-    const req = https.request(url, {
-      method: body ? 'POST' : 'GET',
-      rejectUnauthorized: false,
-      timeout: 8000,
-      headers: { Authorization: `Bearer ${key}`, ...(daten ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(daten) } : {}) },
-    }, (res) => {
-      let text = '';
-      res.on('data', (c) => { text += c; });
-      res.on('end', () => {
-        if (res.statusCode >= 400) return reject(new Error(`TrueNAS ${pfad}: HTTP ${res.statusCode}`));
-        try { resolve(JSON.parse(text)); } catch { reject(new Error(`TrueNAS ${pfad}: ungültige Antwort`)); }
-      });
-    });
-    req.on('timeout', () => req.destroy(new Error(`TrueNAS ${pfad}: Zeitlimit`)));
-    req.on('error', reject);
-    if (daten) req.write(daten);
-    req.end();
-  });
+const truenasClients = new Map();
+
+function truenasClient(basis, key) {
+  const id = `${basis}\n${key}`;
+  if (!truenasClients.has(id)) truenasClients.set(id, createTruenasClient(basis, key));
+  return truenasClients.get(id);
 }
 
 export async function truenasMessung(basis, key) {
   const jetzt = Math.floor(Date.now() / 1000);
+  const tn = truenasClient(basis, key);
   const [info, pools, boot, berichte] = await Promise.all([
-    truenasAnfrage(basis, key, '/system/info'),
-    truenasAnfrage(basis, key, '/pool'),
-    truenasAnfrage(basis, key, '/boot/get_state'),
-    truenasAnfrage(basis, key, '/reporting/netdata_get_data', {
-      graphs: [{ name: 'memory' }, { name: 'arcsize' }],
-      query: { start: jetzt - 180, end: jetzt, aggregate: true },
-    }),
+    tn.call('system.info'),
+    tn.call('pool.query'),
+    tn.call('boot.get_state'),
+    tn.call('reporting.netdata_get_data',
+      [{ name: 'memory' }, { name: 'arcsize' }],
+      { start: jetzt - 180, end: jetzt, aggregate: true }),
   ]);
   const mittel = (name, feld) => berichte.find((g) => g.name === name)?.aggregations?.mean?.[feld] ?? 0;
   const total = info.physmem || 0;
