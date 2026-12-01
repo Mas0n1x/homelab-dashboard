@@ -8,8 +8,8 @@
 import { useState } from 'react';
 import { zahl } from '@/lib/formatters';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Reply, ReplyAll, Forward, Trash2, Paperclip, Download, ImageOff } from 'lucide-react';
-import { jmapCall, getMailAttachmentUrl } from '@/lib/api';
+import { ArrowLeft, Reply, ReplyAll, Forward, Trash2, Paperclip, Download, ImageOff, Loader2 } from 'lucide-react';
+import { jmapCall, downloadMailAttachment } from '@/lib/api';
 import { useMailStore } from '@/stores/mailStore';
 import type { MailEmail, MailFolder } from '@/lib/types';
 
@@ -29,6 +29,11 @@ export function EmailReader({ folders }: EmailReaderProps) {
   // Nachgeladene Inhalte verraten dem Absender, dass und wo die Mail geöffnet
   // wurde. Deshalb je Mail erst auf Klick.
   const [bilderFuer, setBilderFuer] = useState<string | null>(null);
+
+  const anhang = useMutation({
+    mutationFn: (att: { blobId: string; name?: string | null }) =>
+      downloadMailAttachment(email!, accountId!, att.blobId, att.name || 'download'),
+  });
 
   const { data: emailData, isLoading } = useQuery({
     queryKey: ['mail-email', accountId, selectedEmailId],
@@ -226,27 +231,32 @@ export function EmailReader({ folders }: EmailReaderProps) {
         <div className="glass-card p-4">
           <div className="flex items-center gap-2 mb-3">
             <Paperclip className="w-4 h-4 text-white/55" />
-            <span className="text-sm text-white/70">{emailData.attachments.length} Anhäng{emailData.attachments.length === 1 ? '' : 'e'}</span>
+            <span className="text-sm text-white/70">{emailData.attachments.length} {emailData.attachments.length === 1 ? 'Anhang' : 'Anhänge'}</span>
           </div>
           <div className="space-y-1.5">
             {emailData.attachments.map((att) => (
-              <a
+              <button
+                type="button"
                 key={att.partId}
-                href={accountId ? getMailAttachmentUrl(accountId, att.blobId, att.name || 'download') : '#'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 p-2 rounded-lg bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.06] transition-all text-sm"
+                onClick={() => anhang.mutate(att)}
+                disabled={!email || !accountId || anhang.isPending}
+                className="w-full text-left flex items-center gap-2 p-2 rounded-lg bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.06] transition-all text-sm disabled:opacity-60"
               >
-                <Download className="w-4 h-4 text-white/55 shrink-0" />
+                {anhang.isPending && anhang.variables?.blobId === att.blobId
+                  ? <Loader2 className="w-4 h-4 text-white/55 shrink-0 animate-spin" />
+                  : <Download className="w-4 h-4 text-white/55 shrink-0" />}
                 <span className="flex-1 truncate text-white/70">{att.name || 'Unbenannt'}</span>
                 <span className="text-[11px] text-white/50 shrink-0">
                   {att.size > 1048576
                     ? `${zahl(att.size / 1048576, 1)} MB`
                     : `${Math.round(att.size / 1024)} KB`}
                 </span>
-              </a>
+              </button>
             ))}
           </div>
+          {anhang.isError && emailData.attachments.some((a) => a.blobId === anhang.variables?.blobId) && (
+            <p className="mt-2 text-xs text-red-400">{(anhang.error as Error).message}</p>
+          )}
         </div>
       )}
     </div>

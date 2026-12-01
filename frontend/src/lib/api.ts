@@ -529,9 +529,22 @@ export const uploadMailAttachment = async (email: string, accountId: string, fil
   }).then(r => r.json());
 };
 
-// Download attachment URL
-export const getMailAttachmentUrl = (accountId: string, blobId: string, name: string) =>
-  `${API_BASE}/mail/download/${accountId}/${encodeURIComponent(blobId)}/${encodeURIComponent(name)}`;
+// Anhang herunterladen: ein normaler Link sendet weder Token noch Mail-Konto mit.
+export async function downloadMailAttachment(email: string, accountId: string, blobId: string, name: string): Promise<void> {
+  const res = await authedFetch(
+    `/mail/download/${accountId}/${encodeURIComponent(blobId)}/${encodeURIComponent(name)}`,
+    { headers: { 'X-Mail-Account': email } },
+  );
+  if (!res.ok) throw new Error(`Download fehlgeschlagen: ${res.status}`);
+  const url = window.URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}
 
 // Multi-Account Management
 export interface MailAccount {
