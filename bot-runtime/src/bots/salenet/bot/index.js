@@ -86,6 +86,9 @@ const start = async () => {
             // Sticky-Statusnachricht wieder regelmäßig aktualisieren
             try { require('../services/contentPoster').startStatusUpdater(); } catch (e) { console.warn('[BOT] Status-Updater:', e.message); }
 
+            // Inaktive Tickets erinnern/schließen
+            try { require('./features/tickets').startInactivityWorker(c); } catch (e) { console.warn('[BOT] Ticket-Worker:', e.message); }
+
             // Slash-Commands für den Guild registrieren
             if (guild) {
                 try {

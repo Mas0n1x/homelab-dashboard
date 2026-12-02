@@ -291,6 +291,7 @@ function ContentTab({ flash, post, busy, setBusy, dir }: { flash: (ok: boolean, 
         <ChannelPicker label="Produkte — Kanal" value={cfg.content_products_channel_id || ''} onChange={v => set('content_products_channel_id', v)} dir={dir} />
         <ChannelPicker label="Links — Kanal" value={cfg.content_links_channel_id || ''} onChange={v => set('content_links_channel_id', v)} dir={dir} />
         <ChannelPicker label="Systemstatus — Kanal" value={cfg.content_status_channel_id || ''} onChange={v => set('content_status_channel_id', v)} dir={dir} />
+        <ChannelPicker label="Ankündigungen — Kanal" value={cfg.content_announce_channel_id || ''} onChange={v => set('content_announce_channel_id', v)} dir={dir} />
       </div>
       <div className="glass-card rounded-2xl p-5 space-y-3">
         <label className="block text-[12px] text-white/65">Regeln — Titel</label>
@@ -313,6 +314,59 @@ function ContentTab({ flash, post, busy, setBusy, dir }: { flash: (ok: boolean, 
         <ActionBtn busy={busy === '/content/post-status'} onClick={() => post('/content/post-status', 'Status gepostet.')} icon={Send} label="Systemstatus" />
         <ActionBtn busy={busy === 'sync'} onClick={syncProducts} icon={RefreshCw} label="Produkte aus SaleNet holen" />
       </div>
+      <MaintenanceCard flash={flash} busy={busy} setBusy={setBusy} />
+    </div>
+  );
+}
+
+// Wartung ankündigen: Embed im Ankündigungskanal + Hinweis im Systemstatus.
+function MaintenanceCard({ flash, busy, setBusy }: { flash: (ok: boolean, m: string) => void; busy: string | null; setBusy: (v: string | null) => void }) {
+  const [form, setForm] = useState({ title: 'Wartungsarbeiten', start: '', end: '', description: '' });
+  const f = (k: string, v: string) => setForm(p => ({ ...p, [k]: v }));
+  const announce = async () => {
+    if (!form.start || !form.end) { flash(false, 'Bitte Beginn und Ende angeben.'); return; }
+    setBusy('maint');
+    const r = await botCall('salenet', '/content/maintenance', {
+      method: 'POST',
+      body: JSON.stringify({ ...form, start: new Date(form.start).toISOString(), end: new Date(form.end).toISOString() }),
+    });
+    setBusy(null);
+    flash(r.ok, r.ok ? 'Wartung angekündigt.' : (r.data as any)?.error || 'Fehler');
+  };
+  const finish = async (announceDone: boolean) => {
+    setBusy('maint-end');
+    const r = await botCall<{ cleared?: boolean }>('salenet', `/content/maintenance?announce=${announceDone ? 1 : 0}`, { method: 'DELETE' });
+    setBusy(null);
+    flash(r.ok, r.ok ? (r.data.cleared ? (announceDone ? 'Wartung beendet und angekündigt.' : 'Wartung aus dem Status entfernt.') : 'Keine Wartung aktiv.') : (r.data as any)?.error || 'Fehler');
+  };
+  const input = 'w-full px-3 py-2 rounded-xl bg-black/25 border border-white/[0.08] text-sm text-white/85 outline-none focus:border-accent/40';
+  return (
+    <div className="glass-card rounded-2xl p-5 space-y-3">
+      <div className="text-[13px] font-semibold text-white/85">Wartung ankündigen</div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="sm:col-span-1">
+          <label className="block text-[12px] text-white/65 mb-1">Titel</label>
+          <input value={form.title} onChange={e => f('title', e.target.value)} className={input} />
+        </div>
+        <div>
+          <label className="block text-[12px] text-white/65 mb-1">Beginn</label>
+          <input type="datetime-local" value={form.start} onChange={e => f('start', e.target.value)} className={input} />
+        </div>
+        <div>
+          <label className="block text-[12px] text-white/65 mb-1">Ende</label>
+          <input type="datetime-local" value={form.end} onChange={e => f('end', e.target.value)} className={input} />
+        </div>
+      </div>
+      <div>
+        <label className="block text-[12px] text-white/65 mb-1">Beschreibung (optional)</label>
+        <textarea value={form.description} onChange={e => f('description', e.target.value)} rows={3} className={input + ' resize-y'} placeholder="Was passiert, was ist betroffen?" />
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <ActionBtn busy={busy === 'maint'} onClick={announce} icon={Send} label="Wartung ankündigen" />
+        <ActionBtn busy={busy === 'maint-end'} onClick={() => finish(true)} icon={Send} label="Wartung beendet melden" />
+        <ActionBtn busy={busy === 'maint-end'} onClick={() => finish(false)} icon={RefreshCw} label="Aus Status entfernen" />
+      </div>
+      <p className="text-[12px] text-white/50">Die Ankündigung erscheint im gewählten Ankündigungskanal, der Systemstatus zeigt die Wartung bis zu ihrem Ende an.</p>
     </div>
   );
 }

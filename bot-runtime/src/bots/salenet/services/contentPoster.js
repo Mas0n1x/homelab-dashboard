@@ -174,6 +174,14 @@ const fetchSiteHealth = async () => {
     }
 };
 
+// Wartungsfenster aus den Settings (Unix-Sekunden). Sichtbar, bis es vorbei ist.
+const getActiveMaintenance = () => {
+    const start = Number(Settings.get('maintenance_start'));
+    const end = Number(Settings.get('maintenance_end'));
+    if (!start || !end || end * 1000 < Date.now()) return null;
+    return { title: decodeEntities(Settings.get('maintenance_title')) || 'Wartungsarbeiten', start, end };
+};
+
 const buildStatusEmbed = async () => {
     const title = decodeEntities(Settings.get('content_status_title')) || '📡 LawNet — Systemstatus';
     const site = await fetchSiteHealth();
@@ -204,6 +212,14 @@ const buildStatusEmbed = async () => {
         embed.addFields({
             name: '⚠️ Aktive Störungen',
             value: openIncidents.map(i => `• **${decodeEntities(i.title)}** — ${i.severity || 'minor'} · ${i.status || '-'}`).join('\n').slice(0, 1024)
+        });
+    }
+
+    const maint = getActiveMaintenance();
+    if (maint) {
+        embed.addFields({
+            name: '🛠️ Geplante Wartung',
+            value: `**${maint.title}**\n<t:${maint.start}:F> bis <t:${maint.end}:t> (<t:${maint.start}:R>)`.slice(0, 1024)
         });
     }
 
@@ -311,6 +327,45 @@ const postOrUpdateStatus = async (channelId) => {
     return sent.id;
 };
 
+// Wartung ankündigen: Embed in den Ankündigungskanal, Fenster merken (Status-Embed zeigt es an).
+const postMaintenance = async ({ title, start, end, description }) => {
+    const startSec = Math.floor(new Date(start).getTime() / 1000);
+    const endSec = Math.floor(new Date(end).getTime() / 1000);
+    if (!startSec || !endSec) throw new Error('Beginn und Ende müssen gültige Zeitpunkte sein');
+    if (endSec <= startSec) throw new Error('Das Ende muss nach dem Beginn liegen');
+    const name = String(title || '').trim().slice(0, 100) || 'Wartungsarbeiten';
+    const ch = await fetchTextChannel(Settings.get('content_announce_channel_id'));
+    const embed = new EmbedBuilder()
+        .setColor(0xF59E0B)
+        .setTitle(`🛠️ ${name}`)
+        .addFields(
+            { name: 'Beginn', value: `<t:${startSec}:F>\n(<t:${startSec}:R>)`, inline: true },
+            { name: 'Ende', value: `<t:${endSec}:F>`, inline: true }
+        )
+        .setFooter({ text: 'LawNet' })
+        .setTimestamp();
+    const text = String(description || '').trim();
+    if (text) embed.setDescription(text.slice(0, 2000));
+    const sent = await ch.send({ embeds: [embed] });
+    Settings.set('maintenance_title', name);
+    Settings.set('maintenance_start', String(startSec));
+    Settings.set('maintenance_end', String(endSec));
+    postOrUpdateStatus().catch(() => {});
+    return sent.id;
+};
+
+const clearMaintenance = async ({ announce } = {}) => {
+    const had = getActiveMaintenance();
+    Settings.set('maintenance_start', '');
+    Settings.set('maintenance_end', '');
+    if (announce && had) {
+        const ch = await fetchTextChannel(Settings.get('content_announce_channel_id'));
+        await ch.send({ embeds: [new EmbedBuilder().setColor(0x22C55E).setTitle('✅ Wartung abgeschlossen').setDescription(`**${had.title}** ist beendet. Alle Systeme sind wieder verfügbar.`).setTimestamp()] });
+    }
+    postOrUpdateStatus().catch(() => {});
+    return !!had;
+};
+
 // Hintergrund-Worker: aktualisiert die Sticky-Status-Nachricht periodisch.
 let _statusInterval = null;
 const startStatusUpdater = () => {
@@ -339,5 +394,8 @@ module.exports = {
     syncProducts,
     postLinks,
     postOrUpdateStatus,
+    postMaintenance,
+    clearMaintenance,
+    getActiveMaintenance,
     startStatusUpdater
 };

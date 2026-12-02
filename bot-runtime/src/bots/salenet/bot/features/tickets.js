@@ -1,6 +1,6 @@
 const {
     EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
-    PermissionFlagsBits, ChannelType, AttachmentBuilder
+    PermissionFlagsBits, ChannelType, AttachmentBuilder, SnowflakeUtil
 } = require('discord.js');
 const db = require('../../config/db');
 const Settings = require('../../models/Settings');
@@ -202,6 +202,71 @@ const closeTicketByChannel = async (channel, closer, reason = null) => {
     return { ok: true, ticket_id: ticket.id };
 };
 
+// ── Inaktive Tickets: nach 7 Tagen ohne Nachricht erinnern, nach weiteren 3 Tagen schließen ──
+const DAY = 24 * 60 * 60 * 1000;
+const REMIND_AFTER = 7 * DAY;
+const CLOSE_AFTER_REMINDER = 3 * DAY;
+
+const runInactivityCheck = async (client) => {
+    const open = db.prepare("SELECT * FROM tickets WHERE status = 'open'").all();
+    for (const t of open) {
+        try {
+            let ch;
+            try {
+                ch = await client.channels.fetch(t.channel_id);
+            } catch (err) {
+                // Kanal wurde manuell gelöscht → Ticket als geschlossen markieren
+                if (err.code === 10003) {
+                    db.prepare("UPDATE tickets SET status = 'closed', closed_at = CURRENT_TIMESTAMP, closed_by = 'system' WHERE id = ?").run(t.id);
+                }
+                continue;
+            }
+            if (!ch) continue;
+            const lastId = ch.lastMessageId;
+            const lastTs = lastId ? SnowflakeUtil.timestampFrom(lastId) : ch.createdTimestamp;
+
+            if (t.reminder_msg_id) {
+                if (lastId === t.reminder_msg_id) {
+                    const remindedAt = new Date(String(t.reminded_at).replace(' ', 'T') + 'Z').getTime();
+                    if (Date.now() - remindedAt >= CLOSE_AFTER_REMINDER) {
+                        await closeTicketByChannel(ch, { tag: 'Auto-Close' }, 'Inaktivität (keine Antwort nach Erinnerung)');
+                    }
+                    continue;
+                }
+                // Es gab Aktivität nach der Erinnerung → Zähler zurücksetzen
+                db.prepare('UPDATE tickets SET reminder_msg_id = NULL, reminded_at = NULL WHERE id = ?').run(t.id);
+            }
+
+            if (Date.now() - lastTs >= REMIND_AFTER) {
+                const row = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder().setCustomId(`ticket:close:${ch.id}`).setLabel('Jetzt schließen').setEmoji('🔒').setStyle(ButtonStyle.Secondary)
+                );
+                const msg = await ch.send({
+                    content: `<@${t.user_id}>`,
+                    embeds: [new EmbedBuilder()
+                        .setColor(0xF59E0B)
+                        .setTitle('⏳ Ist dein Anliegen erledigt?')
+                        .setDescription('In diesem Ticket war seit 7 Tagen nichts mehr los. Antworte kurz hier, wenn du noch Hilfe brauchst — sonst schließen wir es in 3 Tagen automatisch.')],
+                    components: [row]
+                });
+                db.prepare("UPDATE tickets SET reminder_msg_id = ?, reminded_at = datetime('now') WHERE id = ?").run(msg.id, t.id);
+            }
+        } catch (err) {
+            console.error(`[TICKET] Inaktivitätsprüfung Ticket #${t.id}:`, err.message);
+        }
+    }
+};
+
+let _inactivityTimer = null;
+const startInactivityWorker = (client) => {
+    if (_inactivityTimer) return;
+    setTimeout(() => runInactivityCheck(client).catch(e => console.error('[TICKET] Inaktivität:', e.message)), 60 * 1000).unref?.();
+    _inactivityTimer = setInterval(() => {
+        runInactivityCheck(client).catch(e => console.error('[TICKET] Inaktivität:', e.message));
+    }, 60 * 60 * 1000);
+    _inactivityTimer.unref?.();
+};
+
 const handleCloseCommand = async (interaction) => {
     const reason = interaction.options.getString('reason');
     const result = await closeTicketByChannel(interaction.channel, interaction.user, reason);
@@ -215,4 +280,4 @@ const handleCloseButton = async (interaction) => {
     await interaction.reply({ content: 'Ticket wird geschlossen.' });
 };
 
-module.exports = { handleRateButton, postSetupPanel, handleOpenButton, handleCloseCommand, handleCloseButton, closeTicketByChannel, CATEGORIES };
+module.exports = { startInactivityWorker, runInactivityCheck, handleRateButton, postSetupPanel, handleOpenButton, handleCloseCommand, handleCloseButton, closeTicketByChannel, CATEGORIES };

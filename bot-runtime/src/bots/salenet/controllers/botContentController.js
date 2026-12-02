@@ -16,7 +16,8 @@ const CONTENT_SETTING_KEYS = [
     'content_links_channel_id',
     'content_status_title',
     'content_status_channel_id',
-    'content_status_auto'
+    'content_status_auto',
+    'content_announce_channel_id'
 ];
 
 // Sinnvolle Vorbelegung beim allerersten Aufruf (leere Settings)

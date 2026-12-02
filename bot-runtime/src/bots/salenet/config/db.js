@@ -110,6 +110,8 @@ db.exec(`
 // Migrationen aus SaleNet übernommen
 try { db.exec('ALTER TABLE products ADD COLUMN icon TEXT DEFAULT ""'); } catch { /* existiert */ }
 try { db.exec('ALTER TABLE tickets ADD COLUMN rating INTEGER'); } catch { /* existiert */ }
+try { db.exec('ALTER TABLE tickets ADD COLUMN reminded_at DATETIME'); } catch { /* existiert */ }
+try { db.exec('ALTER TABLE tickets ADD COLUMN reminder_msg_id TEXT'); } catch { /* existiert */ }
 try { db.exec('ALTER TABLE products ADD COLUMN is_featured INTEGER DEFAULT 0'); } catch { /* existiert */ }
 
 module.exports = db;

@@ -76,6 +76,19 @@ function createSalenetRouter() {
   router.post('/content/post-links', botContentController.postLinks);
   router.post('/content/post-status', botContentController.postStatus);
 
+  // Wartung: ankündigen (Embed + Status) bzw. beenden/abbrechen
+  router.post('/content/maintenance', async (req, res) => {
+    try {
+      res.json({ success: true, message_id: await contentPoster.postMaintenance(req.body || {}) });
+    } catch (e) { res.status(400).json({ error: e.message }); }
+  });
+  router.delete('/content/maintenance', async (req, res) => {
+    try {
+      const announce = String(req.query.announce || '') === '1';
+      res.json({ success: true, cleared: await contentPoster.clearMaintenance({ announce }) });
+    } catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
   // ── Produkt-Sync: spiegelt SaleNets Produktliste in die lokale DB ──
   // Der Content-Poster liest Produkte aus der lokalen products-Tabelle; da die
   // echten Produkte in SaleNet liegen, holen wir sie per öffentlicher SaleNet-API.
