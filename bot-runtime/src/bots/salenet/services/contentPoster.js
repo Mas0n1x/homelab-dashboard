@@ -154,45 +154,49 @@ const formatUptime = (secs) => {
 };
 
 // Server-Status = Health der SaleNet-Plattform (nicht der FiveM-Server).
-const buildStatusEmbed = () => {
-    const title = decodeEntities(Settings.get('content_status_title')) || '📡 SaleNet — Systemstatus';
-
-    // DB-Check
-    let dbOk = false;
-    try { db.prepare('SELECT 1').get(); dbOk = true; } catch { dbOk = false; }
-
-    const stripeOk = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY.trim());
-    const webhookOk = !!(process.env.STRIPE_WEBHOOK_SECRET && process.env.STRIPE_WEBHOOK_SECRET.trim());
-    const botOnline = state.status === 'online';
-
-    // Offene Incidents (status_incidents ohne resolved_at)
-    let openIncidents = [];
+// Der Bot läuft getrennt von SaleNet — der Zustand kommt deshalb aus der
+// öffentlichen Status-API der Website, nicht aus lokalen Prüfungen.
+const fetchSiteHealth = async () => {
+    const started = Date.now();
     try {
-        openIncidents = db.prepare(
-            `SELECT title, severity, status FROM status_incidents WHERE resolved_at IS NULL ORDER BY started_at DESC LIMIT 5`
-        ).all();
-    } catch { openIncidents = []; }
+        const r = await fetch(`${siteUrl()}/api/public/status`, { signal: AbortSignal.timeout(8000) });
+        const ms = Date.now() - started;
+        if (!r.ok) return { reachable: false, ms, incidents: [] };
+        const data = await r.json();
+        return {
+            reachable: true,
+            ms,
+            overall: data.overall || 'operational',
+            incidents: Array.isArray(data.incidents) ? data.incidents.filter(i => !i.resolved_at) : []
+        };
+    } catch {
+        return { reachable: false, ms: Date.now() - started, incidents: [] };
+    }
+};
 
-    const operational = dbOk && stripeOk && webhookOk && botOnline && openIncidents.length === 0;
-    const hasMajor = openIncidents.some(i => i.severity === 'major');
+const buildStatusEmbed = async () => {
+    const title = decodeEntities(Settings.get('content_status_title')) || '📡 LawNet — Systemstatus';
+    const site = await fetchSiteHealth();
+    const botOnline = state.status === 'online';
+    const openIncidents = site.incidents.slice(0, 5);
+    const hasMajor = openIncidents.some(i => i.severity === 'major') || site.overall === 'major_outage';
 
-    // Gesamtstatus als Ampel-Headline
-    const headline = operational
-        ? '🟢  **Alle Systeme betriebsbereit**'
-        : hasMajor
-            ? '🔴  **Größere Störung**'
-            : '🟡  **Eingeschränkter Betrieb**';
+    const operational = site.reachable && botOnline && site.overall === 'operational' && openIncidents.length === 0;
+    const headline = !site.reachable
+        ? '🔴  **Website nicht erreichbar**'
+        : operational
+            ? '🟢  **Alle Systeme betriebsbereit**'
+            : hasMajor
+                ? '🔴  **Größere Störung**'
+                : '🟡  **Eingeschränkter Betrieb**';
 
     const embed = new EmbedBuilder()
-        .setColor(operational ? 0x22C55E : (hasMajor ? 0xDC2626 : 0xF59E0B))
+        .setColor(!site.reachable || hasMajor ? 0xDC2626 : (operational ? 0x22C55E : 0xF59E0B))
         .setTitle(title.slice(0, 256))
         .setDescription(`${headline}\n​`)
         .addFields(
-            { name: '🌐 Website & API', value: dbOk ? '🟢 Betriebsbereit' : '🔴 Gestört', inline: true },
-            { name: '💳 Zahlungen', value: stripeOk ? (webhookOk ? '🟢 Aktiv' : '🟡 Ohne Webhook') : '🔴 Deaktiviert', inline: true },
+            { name: '🌐 Website & Shop', value: site.reachable ? `🟢 Betriebsbereit · ${site.ms} ms` : '🔴 Gestört', inline: true },
             { name: '🤖 Discord-Bot', value: botOnline ? '🟢 Online' : `🔴 ${state.status || 'Offline'}`, inline: true },
-            { name: '🗄️ Datenbank', value: dbOk ? '🟢 Erreichbar' : '🔴 Fehler', inline: true },
-            { name: '⏱️ Laufzeit', value: formatUptime(process.uptime()), inline: true },
             { name: '📊 Status-Seite', value: `[Öffnen](${siteUrl()}/status)`, inline: true }
         );
 
@@ -219,18 +223,64 @@ const fetchTextChannel = async (channelId) => {
     return channel;
 };
 
+// Produkte stammen aus SaleNet (eigene DB, anderer Host) — vor jedem Posten
+// aus der öffentlichen Shop-API in die lokale Tabelle spiegeln. Nicht mehr
+// im Shop geführte Produkte werden deaktiviert.
+const syncProducts = async () => {
+    const url = (process.env.SALENET_PRODUCTS_URL || `${siteUrl()}/api/public/products`).trim();
+    const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`SaleNet-API Fehler: ${r.status}`);
+    const list = await r.json();
+    const products = Array.isArray(list) ? list : (list.products || []);
+    if (!products.length) throw new Error('SaleNet lieferte keine Produkte — Sync abgebrochen');
+    const ids = new Set();
+    let n = 0;
+    for (const p of products) {
+        const data = {
+            id: p.id, type: p.type, name: p.name, description: p.description || '',
+            monthly_price: p.monthly_price, yearly_price: p.yearly_price,
+            stripe_monthly_price_id: p.stripe_monthly_price_id, stripe_yearly_price_id: p.stripe_yearly_price_id,
+            features: p.features || '', position: p.position || 0, icon: p.icon || '',
+        };
+        if (Product.findById(p.id)) Product.update(p.id, data); else Product.create(data);
+        ids.add(p.id);
+        n++;
+    }
+    for (const old of Product.findAll(false)) {
+        if (!ids.has(old.id)) db.prepare('UPDATE products SET is_active = 0 WHERE id = ?').run(old.id);
+    }
+    return n;
+};
+
+// Inhalts-Kanäle zeigen genau eine aktuelle Version: eigene ältere Nachrichten
+// des Bots vorher entfernen, damit nichts Veraltetes stehen bleibt.
+const clearOwnMessages = async (ch) => {
+    try {
+        const msgs = await ch.messages.fetch({ limit: 50 });
+        for (const m of msgs.values()) {
+            if (m.author.id === state.client.user.id) await m.delete().catch(() => {});
+        }
+    } catch (e) {
+        console.warn('[CONTENT] Alte Nachrichten nicht entfernt:', e.message);
+    }
+};
+
 const postRules = async (channelId) => {
     const ch = await fetchTextChannel(channelId || Settings.get('content_rules_channel_id'));
+    await clearOwnMessages(ch);
     await ch.send({ embeds: [buildRulesEmbed()] });
 };
 
 const postProducts = async (channelId) => {
     const ch = await fetchTextChannel(channelId || Settings.get('content_products_channel_id'));
+    await syncProducts();
+    await clearOwnMessages(ch);
     await ch.send({ embeds: buildProductsEmbeds() });
 };
 
 const postLinks = async (channelId) => {
     const ch = await fetchTextChannel(channelId || Settings.get('content_links_channel_id'));
+    await clearOwnMessages(ch);
     await ch.send({ embeds: [buildLinksEmbed()] });
 };
 
@@ -239,7 +289,7 @@ const postLinks = async (channelId) => {
 const postOrUpdateStatus = async (channelId) => {
     const targetChannel = channelId || Settings.get('content_status_channel_id');
     const ch = await fetchTextChannel(targetChannel);
-    const embed = buildStatusEmbed();
+    const embed = await buildStatusEmbed();
     const savedChannel = Settings.get('content_status_channel_id');
     const messageId = Settings.get('content_status_message_id');
 
@@ -283,6 +333,7 @@ module.exports = {
     buildStatusEmbed,
     postRules,
     postProducts,
+    syncProducts,
     postLinks,
     postOrUpdateStatus,
     startStatusUpdater

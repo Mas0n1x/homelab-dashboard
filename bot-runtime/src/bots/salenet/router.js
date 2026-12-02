@@ -15,7 +15,7 @@ const bot = require('./bot');
 const { state } = require('./bot/state');
 const discordNotifier = require('./services/discordNotifier');
 const githubNotifier = require('./services/githubNotifier');
-const Product = require('./models/Product');
+const contentPoster = require('./services/contentPoster');
 const Settings = require('./models/Settings');
 
 function createSalenetRouter() {
@@ -80,28 +80,8 @@ function createSalenetRouter() {
   // Der Content-Poster liest Produkte aus der lokalen products-Tabelle; da die
   // echten Produkte in SaleNet liegen, holen wir sie per öffentlicher SaleNet-API.
   router.post('/sync-products', async (req, res) => {
-    const url = process.env.SALENET_PRODUCTS_URL;
-    if (!url) return res.status(503).json({ error: 'SALENET_PRODUCTS_URL nicht konfiguriert' });
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-      if (!r.ok) return res.status(502).json({ error: `SaleNet-API Fehler: ${r.status}` });
-      const list = await r.json();
-      const products = Array.isArray(list) ? list : (list.products || []);
-      let n = 0;
-      for (const p of products) {
-        try {
-          const existing = Product.findById(p.id);
-          const data = {
-            id: p.id, type: p.type, name: p.name, description: p.description,
-            monthly_price: p.monthly_price, yearly_price: p.yearly_price,
-            stripe_monthly_price_id: p.stripe_monthly_price_id, stripe_yearly_price_id: p.stripe_yearly_price_id,
-            features: p.features, position: p.position || 0, icon: p.icon || '',
-          };
-          if (existing) Product.update(p.id, data); else Product.create(data);
-          n++;
-        } catch { /* einzelnes Produkt überspringen */ }
-      }
-      res.json({ success: true, synced: n });
+      res.json({ success: true, synced: await contentPoster.syncProducts() });
     } catch (e) {
       res.status(502).json({ error: 'Sync fehlgeschlagen: ' + e.message });
     }
@@ -116,6 +96,9 @@ function createSalenetRouter() {
         case 'order': await discordNotifier.notifyNewOrder(payload); break;
         case 'contact': await discordNotifier.notifyNewContact(payload); break;
         case 'affiliate': await discordNotifier.notifyNewAffiliate(payload); break;
+        case 'cancellation': case 'subscription_renewed': case 'payment_failed':
+        case 'subscription_cancelled': case 'instance_created':
+          await discordNotifier.notifyLifecycle(type, payload || {}); break;
         case 'incident': await discordNotifier.notifyIncident(payload, payload?.action || 'created'); break;
         default: return res.status(400).json({ error: 'Unbekannter Event-Typ' });
       }

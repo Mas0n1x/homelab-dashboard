@@ -43,12 +43,12 @@ const notifyNewContact = (contact) => {
         .setTitle('Neue Kontakt-Anfrage')
         .addFields(
             { name: 'Name', value: String(contact.name || '-'), inline: true },
-            { name: 'Email', value: String(contact.email || '-'), inline: true },
-            { name: 'Subject', value: String(contact.subject || '-') },
+            { name: 'E-Mail', value: String(contact.email || '-'), inline: true },
+            { name: 'Betreff', value: String(contact.subject || '-') },
             { name: 'Nachricht', value: String(contact.message || '-').slice(0, 1024) }
         )
         .setTimestamp()
-        .setFooter({ text: `Contact #${contact.id || '?'}` });
+        .setFooter({ text: `Anfrage #${contact.id || '?'}` });
     safeSend(channelId, embed);
 };
 
@@ -60,12 +60,12 @@ const notifyNewAffiliate = (aff) => {
         .setTitle('Neuer Affiliate-Antrag')
         .addFields(
             { name: 'Name', value: String(aff.name || '-'), inline: true },
-            { name: 'Email', value: String(aff.email || '-'), inline: true },
+            { name: 'E-Mail', value: String(aff.email || '-'), inline: true },
             { name: 'Code', value: String(aff.code || '-'), inline: true },
-            { name: 'Notes', value: String(aff.notes || '-').slice(0, 1024) }
+            { name: 'Notizen', value: String(aff.notes || '-').slice(0, 1024) }
         )
         .setTimestamp()
-        .setFooter({ text: `Affiliate #${aff.id || '?'} - Status: ${aff.status || 'pending'}` });
+        .setFooter({ text: `Affiliate #${aff.id || '?'} · Status: ${aff.status || 'pending'}` });
     safeSend(channelId, embed);
 };
 
@@ -73,20 +73,51 @@ const notifyIncident = (incident, type = 'created') => {
     const channelId = Settings.get('discord_notify_incidents_channel_id');
     if (!channelId) return;
     const color = type === 'resolved' ? 0x10B981 : (incident.severity === 'major' ? 0xDC2626 : 0xF59E0B);
-    const title = type === 'resolved' ? 'Incident geloest' : `Neues Incident (${incident.severity || 'minor'})`;
+    const title = type === 'resolved' ? 'Störung behoben' : `Neue Störung (${incident.severity || 'minor'})`;
     const embed = new EmbedBuilder()
         .setColor(color)
         .setTitle(title)
         .addFields(
             { name: 'Titel', value: String(incident.title || '-') },
             { name: 'Status', value: String(incident.status || '-'), inline: true },
-            { name: 'Severity', value: String(incident.severity || '-'), inline: true }
+            { name: 'Schweregrad', value: String(incident.severity || '-'), inline: true }
         )
         .setTimestamp()
-        .setFooter({ text: `Incident #${incident.id || '?'}` });
+        .setFooter({ text: `Störung #${incident.id || '?'}` });
     if (incident.description) {
         embed.addFields({ name: 'Beschreibung', value: String(incident.description).slice(0, 1024) });
     }
+    safeSend(channelId, embed);
+};
+
+// Lebenszyklus-Ereignisse (Kündigung, Verlängerung, Zahlungsproblem, neue Instanz).
+// Zahlungsprobleme und Kündigungen gehen in den Incident-Kanal, der Rest zu den Bestellungen.
+const LIFECYCLE = {
+    cancellation: { title: 'Kündigung eingegangen', color: 0xF59E0B, key: 'discord_notify_incidents_channel_id' },
+    subscription_cancelled: { title: 'Abo beendet', color: 0xDC2626, key: 'discord_notify_incidents_channel_id' },
+    payment_failed: { title: 'Zahlung fehlgeschlagen', color: 0xDC2626, key: 'discord_notify_incidents_channel_id' },
+    subscription_renewed: { title: 'Abo verlängert', color: 0x10B981, key: 'discord_notify_orders_channel_id' },
+    instance_created: { title: 'Neue Instanz angelegt', color: 0x3B82F6, key: 'discord_notify_orders_channel_id' },
+};
+const LIFECYCLE_LABELS = {
+    name: 'Name', customer_email: 'Kunde', email: 'E-Mail', contract_type: 'Vertrag', cancel_type: 'Art',
+    cancel_date: 'Zum', attempt: 'Versuch', amount_due: 'Betrag (€)', licenses: 'Lizenzen',
+    modules: 'Module', instance_id: 'Instanz', stripe_subscription_id: 'Abo-ID',
+};
+const notifyLifecycle = (type, payload) => {
+    const def = LIFECYCLE[type];
+    if (!def) return;
+    const channelId = Settings.get(def.key);
+    if (!channelId) return;
+    const fields = Object.entries(LIFECYCLE_LABELS)
+        .filter(([k]) => payload[k] != null && payload[k] !== '')
+        .map(([k, label]) => ({
+            name: label,
+            value: String(Array.isArray(payload[k]) ? payload[k].join(', ') : payload[k]).slice(0, 1024),
+            inline: true,
+        }));
+    const embed = new EmbedBuilder().setColor(def.color).setTitle(def.title).setTimestamp();
+    if (fields.length) embed.addFields(fields.slice(0, 25));
     safeSend(channelId, embed);
 };
 
@@ -98,7 +129,7 @@ const sendTestNotification = async (channelId) => {
     const embed = new EmbedBuilder()
         .setColor(0xF97316)
         .setTitle('Testbenachrichtigung')
-        .setDescription('Dieser Channel ist erfolgreich an SaleNet angebunden.')
+        .setDescription('Dieser Kanal ist erfolgreich an SaleNet angebunden.')
         .setTimestamp();
     await channel.send({ embeds: [embed] });
 };
@@ -108,5 +139,6 @@ module.exports = {
     notifyNewContact,
     notifyNewAffiliate,
     notifyIncident,
+    notifyLifecycle,
     sendTestNotification
 };

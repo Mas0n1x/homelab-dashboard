@@ -83,6 +83,9 @@ const start = async () => {
             logEvent('BOT_READY', { user: c.user.tag, guild: guild?.name || null });
             console.log(`[BOT] Online als ${c.user.tag}${guild ? ' in ' + guild.name : ''}`);
 
+            // Sticky-Statusnachricht wieder regelmäßig aktualisieren
+            try { require('../services/contentPoster').startStatusUpdater(); } catch (e) { console.warn('[BOT] Status-Updater:', e.message); }
+
             // Slash-Commands für den Guild registrieren
             if (guild) {
                 try {
