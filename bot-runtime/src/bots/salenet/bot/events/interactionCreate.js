@@ -24,6 +24,9 @@ module.exports = async (interaction) => {
             if (id === verify.VERIFY_BUTTON_ID) {
                 return verify.handleVerifyButton(interaction);
             }
+            if (id.startsWith('ticket:rate:')) {
+                return tickets.handleRateButton(interaction);
+            }
             if (id.startsWith('ticket:open:')) {
                 return tickets.handleOpenButton(interaction);
             }

@@ -1,6 +1,6 @@
 const {
     EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
-    PermissionFlagsBits, ChannelType
+    PermissionFlagsBits, ChannelType, AttachmentBuilder
 } = require('discord.js');
 const db = require('../../config/db');
 const Settings = require('../../models/Settings');
@@ -94,26 +94,109 @@ const handleOpenButton = async (interaction) => {
     await interaction.editReply({ content: `Ticket erstellt: <#${channel.id}>` });
 };
 
-// /ticket-close oder Button: Transcript speichern + Channel löschen
+const formatDuration = (ms) => {
+    const min = Math.max(1, Math.round(ms / 60000));
+    if (min < 60) return `${min} Min.`;
+    const h = Math.floor(min / 60);
+    return h < 24 ? `${h} Std. ${min % 60} Min.` : `${Math.floor(h / 24)} Tg. ${h % 24} Std.`;
+};
+
+const buildTranscript = async (channel) => {
+    try {
+        const messages = await channel.messages.fetch({ limit: 100 });
+        return Array.from(messages.values()).reverse().map(m => {
+            const parts = [];
+            if (m.content) parts.push(m.content);
+            for (const a of m.attachments.values()) parts.push(`[Anhang: ${a.url}]`);
+            for (const e of m.embeds) if (e.title || e.description) parts.push(`[Embed: ${[e.title, e.description].filter(Boolean).join(' – ').slice(0, 300)}]`);
+            return `[${m.createdAt.toISOString()}] ${m.author.tag}: ${parts.join(' ')}`;
+        }).join('\n');
+    } catch (err) {
+        return '(Transcript-Fetch fehlgeschlagen: ' + err.message + ')';
+    }
+};
+
+// Team-Kanal: Transkript als Datei + Kerndaten des Tickets
+const postClosedLog = async (guild, ticket, closer, reason, transcript) => {
+    const logId = Settings.get('discord_ticket_log_channel_id');
+    if (!logId) return;
+    try {
+        const ch = await guild.channels.fetch(logId);
+        const meta = CATEGORIES.find(c => c.id === ticket.category);
+        const opened = new Date(String(ticket.created_at).replace(' ', 'T') + 'Z');
+        const embed = new EmbedBuilder()
+            .setColor(0x64748B)
+            .setTitle(`🔒 Ticket #${ticket.id} geschlossen`)
+            .addFields(
+                { name: 'Kategorie', value: meta ? `${meta.emoji} ${meta.label}` : String(ticket.category || '-'), inline: true },
+                { name: 'Von', value: `<@${ticket.user_id}>`, inline: true },
+                { name: 'Geschlossen von', value: String(closer?.tag || 'system'), inline: true },
+                { name: 'Dauer', value: Number.isNaN(opened.getTime()) ? '-' : formatDuration(Date.now() - opened.getTime()), inline: true },
+                { name: 'Grund', value: String(reason || '—').slice(0, 1024), inline: true }
+            )
+            .setTimestamp();
+        const file = new AttachmentBuilder(Buffer.from(transcript || '(leer)', 'utf-8'), { name: `ticket-${ticket.id}.txt` });
+        await ch.send({ embeds: [embed], files: [file] });
+    } catch (err) {
+        console.error('[TICKET] Log fehlgeschlagen:', err.message);
+    }
+};
+
+// DM an den Ersteller: Bewertung 1–5
+const sendRatingRequest = async (client, ticket) => {
+    try {
+        const user = await client.users.fetch(ticket.user_id);
+        const row = new ActionRowBuilder().addComponents(
+            [1, 2, 3, 4, 5].map(n => new ButtonBuilder()
+                .setCustomId(`ticket:rate:${ticket.id}:${n}`)
+                .setLabel(`${n} ⭐`)
+                .setStyle(n >= 4 ? ButtonStyle.Success : (n === 3 ? ButtonStyle.Secondary : ButtonStyle.Danger)))
+        );
+        const embed = new EmbedBuilder()
+            .setColor(0xF97316)
+            .setTitle('Wie war dein Support?')
+            .setDescription(`Dein Ticket #${ticket.id} bei **LawNet** wurde geschlossen. Bewerte kurz, wie zufrieden du warst — das hilft uns, besser zu werden.`);
+        await user.send({ embeds: [embed], components: [row] });
+    } catch {
+        // DMs deaktiviert — dann eben ohne Bewertung
+    }
+};
+
+const handleRateButton = async (interaction) => {
+    const [, , idStr, nStr] = interaction.customId.split(':');
+    const id = Number(idStr), n = Number(nStr);
+    if (!Number.isInteger(id) || !(n >= 1 && n <= 5)) return;
+    const ticket = db.prepare('SELECT * FROM tickets WHERE id = ? AND user_id = ?').get(id, interaction.user.id);
+    if (!ticket) return interaction.reply({ content: 'Dieses Ticket gehört nicht zu dir.', ephemeral: true });
+    if (ticket.rating) return interaction.update({ content: 'Du hast dieses Ticket bereits bewertet. Danke!', embeds: [], components: [] });
+    db.prepare('UPDATE tickets SET rating = ? WHERE id = ?').run(n, id);
+    await interaction.update({ content: `Danke für deine Bewertung: ${'⭐'.repeat(n)} 💚`, embeds: [], components: [] });
+    const logId = Settings.get('discord_ticket_log_channel_id');
+    if (logId) {
+        try {
+            const ch = await interaction.client.channels.fetch(logId);
+            await ch.send({ embeds: [new EmbedBuilder()
+                .setColor(n >= 4 ? 0x22C55E : (n === 3 ? 0xF59E0B : 0xDC2626))
+                .setDescription(`${'⭐'.repeat(n)}${'☆'.repeat(5 - n)}  Bewertung für Ticket #${id} von <@${ticket.user_id}>`)
+                .setTimestamp()] });
+        } catch { /* egal */ }
+    }
+};
+
+// /ticket-close oder Button: Transcript speichern, ins Team-Log, Bewertung anfragen, Channel löschen
 const closeTicketByChannel = async (channel, closer, reason = null) => {
     const ticket = getOpenTicketByChannel.get(channel.id);
     if (!ticket) return { ok: false, reason: 'Kein offenes Ticket in diesem Channel' };
 
-    // Transcript einsammeln (letzte 100 Nachrichten reichen i.d.R.)
-    let transcript = '';
-    try {
-        const messages = await channel.messages.fetch({ limit: 100 });
-        const arr = Array.from(messages.values()).reverse();
-        transcript = arr.map(m => `[${m.createdAt.toISOString()}] ${m.author.tag}: ${m.content}`).join('\n');
-    } catch (err) {
-        transcript = '(Transcript-Fetch fehlgeschlagen: ' + err.message + ')';
-    }
+    let transcript = await buildTranscript(channel);
     if (reason) transcript += `\n\n--- Geschlossen wegen: ${reason}`;
 
     closeTicket.run(closer?.tag || 'system', transcript, channel.id);
+    await postClosedLog(channel.guild, ticket, closer, reason, transcript);
+    await sendRatingRequest(channel.client, ticket);
 
     try {
-        await channel.send({ content: 'Ticket wird in 5 Sekunden geschlossen...' });
+        await channel.send({ content: 'Ticket wird in 5 Sekunden geschlossen …' });
         setTimeout(() => channel.delete().catch(() => {}), 5000);
     } catch {}
     return { ok: true, ticket_id: ticket.id };
@@ -132,4 +215,4 @@ const handleCloseButton = async (interaction) => {
     await interaction.reply({ content: 'Ticket wird geschlossen.' });
 };
 
-module.exports = { postSetupPanel, handleOpenButton, handleCloseCommand, handleCloseButton, closeTicketByChannel, CATEGORIES };
+module.exports = { handleRateButton, postSetupPanel, handleOpenButton, handleCloseCommand, handleCloseButton, closeTicketByChannel, CATEGORIES };
