@@ -1,5 +1,6 @@
 const moderation = require('../features/moderation');
 const tickets = require('../features/tickets');
+const verify = require('../features/verify');
 const { logEvent } = require('../logger');
 
 module.exports = async (interaction) => {
@@ -20,6 +21,9 @@ module.exports = async (interaction) => {
 
         if (interaction.isButton()) {
             const id = interaction.customId;
+            if (id === verify.VERIFY_BUTTON_ID) {
+                return verify.handleVerifyButton(interaction);
+            }
             if (id.startsWith('ticket:open:')) {
                 return tickets.handleOpenButton(interaction);
             }

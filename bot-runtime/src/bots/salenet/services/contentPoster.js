@@ -268,7 +268,10 @@ const clearOwnMessages = async (ch) => {
 const postRules = async (channelId) => {
     const ch = await fetchTextChannel(channelId || Settings.get('content_rules_channel_id'));
     await clearOwnMessages(ch);
-    await ch.send({ embeds: [buildRulesEmbed()] });
+    const payload = { embeds: [buildRulesEmbed()] };
+    // Mit gesetzter Kundenrolle hängt unter den Regeln der Verifizieren-Button
+    if (Settings.get('discord_verify_role_id')) payload.components = [require('../bot/features/verify').buildVerifyRow()];
+    await ch.send(payload);
 };
 
 const postProducts = async (channelId) => {
