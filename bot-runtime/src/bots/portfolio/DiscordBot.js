@@ -96,8 +96,9 @@ const PROJECT_STATUS = {
   building:    { dot: '🔵', label: 'Im Aufbau' },
 };
 
-// Höchstzahl der Projekte in einer Nachricht (Discord begrenzt Container-Komponenten).
-const MAX_PROJECTS = 10;
+// Höchstzahl der Projekte insgesamt und je Nachricht (Discord erlaubt 40 Komponenten pro Nachricht).
+const MAX_PROJECTS = 24;
+const PROJECTS_PER_MESSAGE = 8;
 
 // Notfallliste: greift nur, wenn das Portfolio keine Projekte liefert.
 // status: 'live' (grün), 'dev' (gelb), 'building' (blau). since/stack: Freitext.
@@ -118,7 +119,7 @@ const CURATED_PROJECTS = [
   {
     name: 'Homelab Dashboard', status: 'live', since: 'Dez 2025', stack: 'Next.js · Express · Docker',
     desc: 'Kommandozentrale für meine Server: Monitoring, Docker-Steuerung, Terminal, Uptime und Discord-Bots an einer Stelle.',
-    note: 'Läuft auf einem Raspberry Pi 5 und verwaltet drei Maschinen.',
+    note: 'Läuft im eigenen Homelab und verwaltet mehrere Server.',
     url: 'https://github.com/Mas0n1x/homelab-dashboard', cta: 'Auf GitHub',
   },
   {
@@ -634,7 +635,10 @@ class DiscordBot {
     } else {
       stepsText += '**1.** 📜 Lies dir die Serverregeln durch und akzeptiere sie\n';
     }
-    stepsText += '**2.** 💬 Stell dich gerne in der Community vor\n';
+    const communityChannelId = this.getConfig('channel_community');
+    stepsText += communityChannelId
+      ? `**2.** 💬 Stell dich gerne in <#${communityChannelId}> vor\n`
+      : '**2.** 💬 Stell dich gerne in der Community vor\n';
     stepsText += '**3.** 🎫 Für Support oder Projektanfragen öffne ein **Ticket**\n';
     if (productsChannelId) {
       stepsText += `**4.** 🛒 Schau dir unsere Services & Preise in <#${productsChannelId}> an\n`;
@@ -842,7 +846,7 @@ class DiscordBot {
     }
 
     const existingChannel = guild.channels.cache.find(
-      ch => ch.name.startsWith(`ticket-${interaction.user.username.toLowerCase()}`) && ch.parentId === ticketCategoryId
+      ch => ch.parentId === ticketCategoryId && ch.topic?.includes(`ticket-owner:${interaction.user.id}`)
     );
     if (existingChannel) {
       return interaction.reply({ content: `Du hast bereits ein offenes Ticket: ${existingChannel}`, flags: 64 });
@@ -865,6 +869,7 @@ class DiscordBot {
         name: `ticket-${interaction.user.username}-${Date.now().toString(36)}`,
         type: ChannelType.GuildText,
         parent: ticketCategoryId,
+        topic: `Ticket: ${category} · ticket-owner:${interaction.user.id}`,
         permissionOverwrites,
       });
 
@@ -935,21 +940,47 @@ class DiscordBot {
     }
   }
 
+  // Gesamten Ticket-Verlauf als Textdatei (höchstens 1000 Nachrichten).
+  async _ticketTranscript(channel) {
+    const all = [];
+    let before;
+    for (let i = 0; i < 10; i++) {
+      const batch = await channel.messages.fetch({ limit: 100, before });
+      all.push(...batch.values());
+      if (batch.size < 100) break;
+      before = batch.last().id;
+    }
+    const lines = all.reverse().map(m => {
+      const files = [...m.attachments.values()].map(f => ` [Anhang: ${f.name} ${f.url}]`).join('');
+      const embeds = m.embeds.map(e => ` [Embed: ${e.title || e.description || ''}]`).join('');
+      return `[${m.createdAt.toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}] ${m.author.tag}: ${m.content}${files}${embeds}`;
+    });
+    return Buffer.from(lines.join('\n') || 'Keine Nachrichten.', 'utf8');
+  }
+
   async _handleTicketClose(interaction) {
     const channel = interaction.channel;
     const logChannelId = this.getConfig('channel_ticket_logs');
+    const supportRoleId = this.getConfig('role_support');
+
+    const allowed = channel.topic?.includes(`ticket-owner:${interaction.user.id}`)
+      || interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageChannels)
+      || (supportRoleId && interaction.member?.roles?.cache.has(supportRoleId));
+    if (!allowed) {
+      return interaction.reply({ content: 'Dieses Ticket dürfen nur der Ersteller oder das Team schließen.', flags: 64 });
+    }
 
     try {
       if (logChannelId) {
+        // Schlägt das Sichern fehl, bleibt der Kanal bestehen.
+        const transcript = await this._ticketTranscript(channel);
         const logChannel = await this.client.channels.fetch(logChannelId);
-        if (logChannel) {
-          const embed = new EmbedBuilder()
-            .setTitle('Ticket geschlossen')
-            .setDescription(`**Channel:** ${channel.name}\n**Geschlossen von:** <@${interaction.user.id}>`)
-            .setColor(0xff4444)
-            .setTimestamp();
-          await logChannel.send({ embeds: [embed] });
-        }
+        const embed = new EmbedBuilder()
+          .setTitle('Ticket geschlossen')
+          .setDescription(`**Channel:** ${channel.name}\n**Geschlossen von:** <@${interaction.user.id}>`)
+          .setColor(0xff4444)
+          .setTimestamp();
+        await logChannel.send({ embeds: [embed], files: [{ attachment: transcript, name: `${channel.name}.txt` }] });
       }
 
       await interaction.reply({ content: 'Ticket wird in 5 Sekunden geschlossen...' });
@@ -960,6 +991,7 @@ class DiscordBot {
       }, 5000);
     } catch (e) {
       console.error('Ticket close error:', e.message);
+      await interaction.reply({ content: 'Ticket konnte nicht geschlossen werden — der Verlauf ließ sich nicht sichern.', flags: 64 }).catch(() => {});
     }
   }
 
@@ -1728,60 +1760,68 @@ class DiscordBot {
       ? live.slice(0, MAX_PROJECTS).map(p => this._mapPortfolioProject(p))
       : CURATED_PROJECTS.map(p => this._mapCuratedProject(p));
 
-    // Alles in EINEM Container = eine Nachricht. Jedes Projekt ist eine Section
-    // mit Button rechts — dadurch stehen alle Einträge gleich hoch und die Links
-    // sind klickbare Flächen statt Text im Fließtext.
-    const container = new ContainerBuilder().setAccentColor(0x00ff88);
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '## 🚀 Projekte\n' +
-        '-# Woran ich arbeite — vom verkauften Produkt bis zum Feierabend-Projekt.'
-      )
-    );
-    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+    // Blockweise posten: jede Nachricht bleibt unter Discords Komponenten-Limit.
+    // Jedes Projekt mit Ziel ist eine Section mit Button rechts.
+    const ids = [];
+    for (let start = 0; start < projects.length; start += PROJECTS_PER_MESSAGE) {
+      const chunk = projects.slice(start, start + PROJECTS_PER_MESSAGE);
+      const isLast = start + PROJECTS_PER_MESSAGE >= projects.length;
+      const container = new ContainerBuilder().setAccentColor(0x00ff88);
+      if (start === 0) {
+        container.addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            '## 🚀 Projekte\n' +
+            '-# Woran ich arbeite — vom verkauften Produkt bis zum Feierabend-Projekt.'
+          )
+        );
+        container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+      }
+      chunk.forEach((p, i) => {
+        const s = PROJECT_STATUS[p.status] || PROJECT_STATUS.in_progress;
 
-    projects.forEach((p, i) => {
-      const s = PROJECT_STATUS[p.status] || PROJECT_STATUS.in_progress;
-
-      const section = new SectionBuilder().addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
+        const text = new TextDisplayBuilder().setContent(
           `**${p.name}**  ${s.dot} ${s.label}` +
           (p.desc ? `\n${p.desc}` : '') +
           (p.meta.length ? `\n-# ${p.meta.join('  ·  ')}` : '')
-        )
-      );
+        );
 
-      // Öffentliche Projekte bekommen einen Link-Button, private einen
-      // ausgegrauten Platzhalter — so bleibt die rechte Kante bündig.
-      section.setButtonAccessory(
-        p.url
-          ? new ButtonBuilder().setLabel(p.cta || 'Ansehen').setURL(p.url).setStyle(ButtonStyle.Link)
-          : new ButtonBuilder().setLabel(p.privateLabel || 'Privat').setCustomId(`project_locked_${i}`)
-              .setStyle(ButtonStyle.Secondary).setDisabled(true)
-      );
+        // Button nur, wenn es auch ein Ziel gibt — keine ausgegrauten Platzhalter.
+        if (p.url) {
+          container.addSectionComponents(
+            new SectionBuilder()
+              .addTextDisplayComponents(text)
+              .setButtonAccessory(
+                new ButtonBuilder().setLabel(p.cta || 'Ansehen').setURL(p.url).setStyle(ButtonStyle.Link)
+              )
+          );
+        } else {
+          container.addTextDisplayComponents(text);
+        }
 
-      container.addSectionComponents(section);
+        // Luft zwischen den Einträgen, aber nur zwischen ihnen.
+        if (i < chunk.length - 1) {
+          container.addSeparatorComponents(new SeparatorBuilder().setDivider(false));
+        }
+      });
 
-      // Luft zwischen den Einträgen, aber nur zwischen ihnen.
-      if (i < projects.length - 1) {
-        container.addSeparatorComponents(new SeparatorBuilder().setDivider(false));
+      if (isLast) {
+        container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+        container.addTextDisplayComponents(
+          new TextDisplayBuilder().setContent('-# Interesse an einer Zusammenarbeit? Öffne ein Ticket im Support-Kanal.')
+        );
       }
-    });
 
-    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '-# Interesse an einer Zusammenarbeit? Öffne ein Ticket im Support-Kanal.'
-      )
-    );
+      const sent = await channel.send({ components: [container], flags: CV2_FLAGS });
+      ids.push(sent.id);
+      // Sofort merken, damit auch nach einem Abbruch nichts doppelt stehen bleibt.
+      this.setConfig('projects_message_ids', JSON.stringify(ids));
+    }
 
-    const sent = await channel.send({ components: [container], flags: CV2_FLAGS });
-    this.setConfig('projects_message_ids', JSON.stringify([sent.id]));
-    this.log('projects', channelId, sent.id, null, {
+    this.log('projects', channelId, ids[0], null, {
       count: projects.length,
       source: fromPortfolio ? 'portfolio' : 'fallback',
     });
-    return [sent.id];
+    return ids;
   }
 
   // ── Social Links (Components V2) ──────────────────────────────
