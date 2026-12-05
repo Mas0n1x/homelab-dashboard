@@ -101,8 +101,15 @@ const MAX_PROJECTS = 24;
 const MAX_SINGLE_PROJECTS = 7; // einzeln gezeigte Einträge neben der LawNet-Familie
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const BRAND = 0x00ff88; // eine Markenfarbe für alle Nachrichten
+const MUTED = 0x4b5563;
+const PAGE_CHARS = 3800; // Textgrenze je Nachricht (Components V2: 4000)
 const TRANSCRIPT_BYTES = 9.5 * 1024 * 1024; // Upload-Grenze ohne Server-Boost
 const TICKET_REMINDER_TITLE = '⏳ Ist dein Anliegen erledigt?';
+const PROJECT_EMOJI = {
+  LawNet: '⚖️', Jarvis: '🤖', Aurora: '☁️', 'Homelab-Dashboard': '🖥️', 'Homelab Dashboard': '🖥️',
+  AMO: '📱', ProductivityTracker: '⏱️', 'Passwort-Manager': '🔐',
+};
 const DIGEST_STATUS = /^✅ .*(backup|sicherung|image-update)/i;
 
 function digestLines(kind, items) {
@@ -123,7 +130,7 @@ function digestLines(kind, items) {
   return items.map(p => {
     const title = String(p.title || 'Ohne Titel').replace(/[\[\]]/g, '').slice(0, 110);
     const text = p.url ? `[${title}](${p.url})` : title;
-    return kind === 'status' ? `${text} · <t:${Math.floor(p.at / 1000)}:t>` : `• ${text}`;
+    return kind === 'status' ? `- ${text.replace(/^✅ /, '')} · <t:${Math.floor(p.at / 1000)}:t>` : `- ${text}`;
   });
 }
 
@@ -625,6 +632,21 @@ class DiscordBot {
     };
   }
 
+  // Textblöcke mit Trennlinien auf so wenige Nachrichten wie möglich verteilen.
+  _pages(blocks) {
+    const pages = [];
+    let container, chars, count;
+    const open = () => { container = new ContainerBuilder().setAccentColor(BRAND); pages.push(container); chars = 0; count = 0; };
+    open();
+    for (const block of blocks) {
+      if (count && (chars + block.length > PAGE_CHARS || count >= 16)) open();
+      if (count) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(block));
+      chars += block.length; count += 1;
+    }
+    return pages;
+  }
+
   // ── Welcome (Components V2) ────────────────────────────────────
 
   _buildWelcomeComponents({ userId, username, avatarUrl, guildName, memberCount, isTest }) {
@@ -647,82 +669,26 @@ class DiscordBot {
     const footer = (msgConfig.footer || '')
       .replace(/{memberCount}/g, count);
 
-    const rulesChannelId = this.getConfig('channel_rules');
-    const productsChannelId = this.getConfig('channel_products');
-    const socialChannelId = this.getConfig('channel_social');
-
-    const container = new ContainerBuilder()
-      .setAccentColor(this._parseColor(msgConfig.color));
-
-    // Welcome header with avatar
-    const welcomeSection = new SectionBuilder()
-      .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          `# 👋 ${msgConfig.title || 'Willkommen!'}\n` +
-          `Hey ${userMention}!\n${description}`
-        )
-      );
-
-    if (avatarUrl) {
-      welcomeSection.setThumbnailAccessory(
-        new ThumbnailBuilder().setURL(avatarUrl)
-      );
-    }
-
-    container.addSectionComponents(welcomeSection);
-    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-    // About
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '### 🖥️ Über diesen Server\n' +
-        'Dies ist der offizielle **Mas0n1x Development** Discord Server.\n' +
-        'Hier findest du Support, kannst Projekte anfragen und dich mit der Community austauschen.'
-      )
+    const rules = this.getConfig('channel_rules');
+    const community = this.getConfig('channel_community');
+    const container = new ContainerBuilder().setAccentColor(BRAND);
+    const section = new SectionBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`## 👋 ${msgConfig.title || 'Willkommen'}\n${userMention}, ${description}`)
     );
-
+    if (avatarUrl) section.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
+    container.addSectionComponents(section);
     container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-    // Getting started
-    let stepsText = '### 📌 Erste Schritte\n';
-
-    if (rulesChannelId) {
-      stepsText += `**1.** 📜 Lies dir die Regeln in <#${rulesChannelId}> durch und akzeptiere sie\n`;
-    } else {
-      stepsText += '**1.** 📜 Lies dir die Serverregeln durch und akzeptiere sie\n';
-    }
-    const communityChannelId = this.getConfig('channel_community');
-    stepsText += communityChannelId
-      ? `**2.** 💬 Stell dich gerne in <#${communityChannelId}> vor\n`
-      : '**2.** 💬 Stell dich gerne in der Community vor\n';
-    stepsText += '**3.** 🎫 Für Support oder Projektanfragen öffne ein **Ticket**\n';
-    if (productsChannelId) {
-      stepsText += `**4.** 🛒 Schau dir unsere Services & Preise in <#${productsChannelId}> an\n`;
-    } else {
-      stepsText += '**4.** 🛒 Schau dir unsere Services & Preise an\n';
-    }
-    if (socialChannelId) {
-      stepsText += `**5.** 🌐 Folge uns auf Social Media — alle Links in <#${socialChannelId}>`;
-    } else {
-      stepsText += '**5.** 🌐 Folge uns auf Social Media für aktuelle Updates';
-    }
-
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(stepsText)
-    );
-
-    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-    // Footer
-    let footerText = '';
-    if (isTest) {
-      footerText = `-# 🧪 Test-Nachricht · ${footer || `Du bist unser ${count}. Mitglied!`}`;
-    } else {
-      footerText = `-# ${footer || `Du bist unser ${count}. Mitglied!`} · Viel Spaß auf dem Server!`;
-    }
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(footerText)
-    );
+    const products = this.getConfig('channel_products');
+    const support = this.getConfig('channel_support');
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
+      `📜  Bestätige zuerst die ${rules ? `<#${rules}>` : 'Regeln'}`,
+      community && `💬  Stell dich in <#${community}> vor`,
+      products && `🛒  Leistungen findest du in <#${products}>`,
+      support && `🎫  Hilfe bekommst du in <#${support}>`,
+    ].filter(Boolean).join('\n')));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      `-# ${isTest ? 'Testnachricht · ' : ''}${footer || `Mitglied Nr. ${count}`}`
+    ));
 
     return [container];
   }
@@ -783,58 +749,11 @@ class DiscordBot {
         .replace(/{server}/g, member.guild.name)
         .replace(/{memberCount}/g, String(member.guild.memberCount));
 
-      // ── Container: Leave Message ──
-      const container = new ContainerBuilder()
-        .setAccentColor(this._parseColor(msgConfig.color));
-
-      const leaveSection = new SectionBuilder()
-        .addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(
-            `# 👋 ${msgConfig.title || 'Auf Wiedersehen!'}\n${description}`
-          )
-        );
-
-      const avatarUrl = member.user.displayAvatarURL({ size: 128 });
-      if (avatarUrl) {
-        leaveSection.setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(avatarUrl)
-        );
-      }
-
-      container.addSectionComponents(leaveSection);
-
-      container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-      // Join date info
-      const joinedAt = member.joinedAt;
-      let durationText = '';
-      if (joinedAt) {
-        const days = Math.floor((Date.now() - joinedAt.getTime()) / (1000 * 60 * 60 * 24));
-        if (days < 1) durationText = 'weniger als einen Tag';
-        else if (days === 1) durationText = '1 Tag';
-        else if (days < 30) durationText = `${days} Tage`;
-        else if (days < 365) durationText = `${Math.floor(days / 30)} Monat(e)`;
-        else durationText = `${Math.floor(days / 365)} Jahr(e)`;
-      }
-
-      let statsText = '### 📊 Mitglied-Info\n';
-      if (durationText) {
-        statsText += `➜ **Dabei seit:** ${durationText}\n`;
-      }
-      statsText += `➜ **Beigetreten:** <t:${Math.floor((joinedAt?.getTime() || Date.now()) / 1000)}:D>\n`;
-      statsText += `➜ **Verbleibende Mitglieder:** ${member.guild.memberCount}`;
-
-      container.addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(statsText)
-      );
-
-      container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-      container.addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          '-# Wir wünschen dir alles Gute auf deinem weiteren Weg. Du bist jederzeit wieder willkommen! 💚'
-        )
-      );
+      const joined = member.joinedAt ? Math.floor(member.joinedAt.getTime() / 1000) : null;
+      const container = new ContainerBuilder().setAccentColor(MUTED);
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+        `👋 ${description}\n-# ${joined ? `📅 Dabei seit <t:${joined}:D>  ·  ` : ''}👥 ${member.guild.memberCount} Mitglieder`
+      ));
 
       const sent = await channel.send({
         components: [container],
@@ -851,7 +770,7 @@ class DiscordBot {
 
   _rulesAcceptRow() {
     const button = new ButtonBuilder().setCustomId('rules_accept').setLabel('Regeln akzeptieren').setStyle(ButtonStyle.Success);
-    const emoji = this.getConfig('rules_reaction_emoji') || '✅';
+    const emoji = this.getConfig('rules_reaction_emoji');
     if (emoji) button.setEmoji(emoji);
     return new ActionRowBuilder().addComponents(button);
   }
@@ -943,57 +862,18 @@ class DiscordBot {
         permissionOverwrites,
       });
 
-      const welcomeMsg = this.getConfig('ticket_welcome_msg') || 'Beschreibe dein Anliegen so detailliert wie möglich.\nEin Teammitglied wird sich so schnell wie möglich bei dir melden.';
+      const welcomeMsg = this.getConfig('ticket_welcome_msg') || 'Beschreibe dein Anliegen so genau wie möglich.';
 
-      // Ticket welcome with Components V2
-      const ticketContainer = new ContainerBuilder()
-        .setAccentColor(0x00ff88);
-
-      const ticketSection = new SectionBuilder()
-        .addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(
-            `# 🎫 Ticket: ${category}\n` +
-            `**Erstellt von:** <@${interaction.user.id}>\n` +
-            `**Kategorie:** ${category}`
-          )
-        );
-
-      const userAvatar = interaction.user.displayAvatarURL({ size: 64 });
-      if (userAvatar) {
-        ticketSection.setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(userAvatar)
-        );
-      }
-
-      ticketContainer.addSectionComponents(ticketSection);
+      const ticketContainer = new ContainerBuilder().setAccentColor(BRAND);
+      ticketContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+        `## 🎫 ${category}\n-# 👤 Ticket von <@${interaction.user.id}>`
+      ));
       ticketContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-      ticketContainer.addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          `### 📝 Beschreibung\n${welcomeMsg}`
-        )
-      );
-
-      ticketContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-      ticketContainer.addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          '### ⏱️ Bearbeitungszeit\n' +
-          'Unser Team bearbeitet Tickets in der Regel innerhalb von **24 Stunden**.\n' +
-          'Bei dringenden Anfragen erwähne bitte ein Teammitglied.'
-        )
-      );
-
-      // Close button
-      const closeRow = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId('ticket_close')
-          .setLabel('Ticket schließen')
-          .setEmoji('🔒')
-          .setStyle(ButtonStyle.Danger)
-      );
-
-      ticketContainer.addActionRowComponents(closeRow);
+      ticketContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(`📝 ${welcomeMsg}`));
+      ticketContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# ⏱️ Antwort in der Regel innerhalb von 24 Stunden'));
+      ticketContainer.addActionRowComponents(new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('ticket_close').setLabel('Ticket schließen').setEmoji('🔒').setStyle(ButtonStyle.Danger)
+      ));
 
       const mentions = supportRoleId ? `<@${interaction.user.id}> <@&${supportRoleId}>` : `<@${interaction.user.id}>`;
       await ticketChannel.send({ content: mentions });
@@ -1054,7 +934,7 @@ class DiscordBot {
       const { text, files } = await this._ticketTranscript(channel);
       const logChannel = await this.client.channels.fetch(logChannelId);
       const embed = new EmbedBuilder()
-        .setTitle('Ticket geschlossen')
+        .setTitle('🔒 Ticket geschlossen')
         .setDescription(`**Channel:** ${channel.name}\n**Ersteller:** ${ownerId ? `<@${ownerId}>` : 'unbekannt'}\n**Geschlossen von:** ${closedBy}`)
         .setColor(0xff4444)
         .setTimestamp();
@@ -1115,7 +995,7 @@ class DiscordBot {
         .setStyle(n >= 4 ? ButtonStyle.Success : n === 3 ? ButtonStyle.Secondary : ButtonStyle.Danger)));
       const embed = new EmbedBuilder()
         .setColor(0x00ff88)
-        .setTitle('Wie war der Support?')
+        .setTitle('⭐ Wie war der Support?')
         .setDescription(`Dein Ticket **${channel.name}** auf dem Mas0n1x DEV Server wurde geschlossen. Wie zufrieden warst du?`);
       await user.send({ embeds: [embed], components: [row] });
     } catch { /* DMs deaktiviert — dann ohne Bewertung */ }
@@ -1126,13 +1006,13 @@ class DiscordBot {
     const n = Number(value);
     if (!(n >= 1 && n <= 5)) return;
     // Buttons verschwinden mit dem Update — pro Ticket nur eine Bewertung.
-    await interaction.update({ content: `Danke für deine Bewertung: ${'⭐'.repeat(n)}`, embeds: [], components: [] });
+    await interaction.update({ content: `💚 Danke für deine Bewertung: ${'⭐'.repeat(n)}`, embeds: [], components: [] });
     this.log('ticket', channelId, null, interaction.user.id, { action: 'rated', rating: n });
     try {
       const logChannel = await this.client.channels.fetch(this.getConfig('channel_ticket_logs'));
       await logChannel.send({ embeds: [new EmbedBuilder()
         .setColor(n >= 4 ? 0x22c55e : n === 3 ? 0xf59e0b : 0xdc2626)
-        .setDescription(`${'⭐'.repeat(n)}${'☆'.repeat(5 - n)}  Bewertung von <@${interaction.user.id}>`)
+        .setDescription(`${'⭐'.repeat(n)}  Bewertung von <@${interaction.user.id}>`)
         .setTimestamp()] });
     } catch (e) { console.error('Ticket rating log:', e.message); }
   }
@@ -1223,9 +1103,9 @@ class DiscordBot {
   async sendDigests() {
     if (!this.client || !this.isConnected) throw new Error('Bot nicht verbunden');
     const targets = {
-      github: { channel: this.getConfig('channel_github'), title: '👑 GitHub — Tagesbericht', color: 0x00ff88 },
-      status: { channel: this.getConfig('digest_status_channel'), title: '✅ Sicherungen & Updates — Tagesbericht', color: 0x22c55e },
-      etsy: { channel: this.getConfig('digest_etsy_channel'), title: '🛒 Etsy-Recherche — Tagesbericht', color: 0xf1641e },
+      github: { channel: this.getConfig('channel_github'), title: '👑 GitHub · Tagesbericht', color: BRAND },
+      status: { channel: this.getConfig('digest_status_channel'), title: '✅ Sicherungen und Updates · Tagesbericht', color: BRAND },
+      etsy: { channel: this.getConfig('digest_etsy_channel'), title: '🛒 Etsy-Recherche · Tagesbericht', color: BRAND },
     };
     const sentKinds = [];
     for (const [kind, t] of Object.entries(targets)) {
@@ -1730,8 +1610,7 @@ class DiscordBot {
     const out = this._replacing(channel, 'rules_message_ids');
 
     const rulesData = this._parseJSON(this.getConfig('msg_rules'), null);
-    const configColor = rulesData?.color || '#ff4444';
-    const configTitle = rulesData?.title || '📜 Serverregeln';
+    const configTitle = rulesData?.title || 'Serverregeln';
     const configFooter = rulesData?.footer || 'Klicke auf den Button, um die Regeln zu akzeptieren und den Server freizuschalten.';
 
     // Determine sections: use config sections, convert flat rules, or use defaults
@@ -1751,56 +1630,18 @@ class DiscordBot {
       .filter(s => s.rules.length > 0);
     if (sections.length === 0) sections = DEFAULT_RULES_SECTIONS;
 
-    const accentColor = this._parseColor(configColor);
+    const blocks = [
+      `## 📜 ${configTitle}\nDamit sich hier alle wohlfühlen, gelten diese Regeln.`,
+      ...sections.map(section => `### ${section.title}\n${section.rules.map(r => `- ${r}`).join('\n')}`),
+    ];
+    const pages = this._pages(blocks);
+    const last = pages.at(-1);
+    last.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+    last.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ✅ ${configFooter}`));
+    last.addActionRowComponents(this._rulesAcceptRow());
 
-    // ── Header message ──
-    const headerContainer = new ContainerBuilder()
-      .setAccentColor(accentColor);
-
-    headerContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `# ${configTitle}\n` +
-        'Bitte lies dir die folgenden Regeln sorgfältig durch.\n' +
-        'Mit dem Beitritt zum Server und dem Akzeptieren der Regeln erklärst du dich mit allen Punkten einverstanden.\n' +
-        'Bei Fragen wende dich an das Serverteam.'
-      )
-    );
-
-    await out.send({ components: [headerContainer], flags: CV2_FLAGS });
-
-    // ── Rules messages (2 sections per message to stay within 4000 char limit) ──
-    const chunkSize = 2;
-    for (let i = 0; i < sections.length; i += chunkSize) {
-      const chunk = sections.slice(i, i + chunkSize);
-      const container = new ContainerBuilder()
-        .setAccentColor(accentColor);
-
-      chunk.forEach((section, idx) => {
-        if (idx > 0) {
-          container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-        }
-
-        const rulesText = section.rules.map(r => `— ${r}`).join('\n');
-        container.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(`### ${section.title}\n${rulesText}`)
-        );
-      });
-
-      await out.send({ components: [container], flags: CV2_FLAGS });
-    }
-
-    // ── Footer message with accept reaction ──
-    const footerContainer = new ContainerBuilder()
-      .setAccentColor(0x00ff88);
-
-    footerContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `### ✅ Regeln akzeptieren\n${configFooter}`
-      )
-    );
-
-    footerContainer.addActionRowComponents(this._rulesAcceptRow());
-    const sent = await out.send({ components: [footerContainer], flags: CV2_FLAGS });
+    let sent;
+    for (const page of pages) sent = await out.send({ components: [page], flags: CV2_FLAGS });
     await out.finish();
 
     this.setConfig('rules_message_id', sent.id);
@@ -1822,96 +1663,27 @@ class DiscordBot {
     const configured = Array.isArray(products) ? products.filter(p => p && String(p.name || '').trim()) : [];
     const productList = configured.length > 0 ? configured : DEFAULT_SERVICES;
 
-    // Header container
-    const headerContainer = new ContainerBuilder()
-      .setAccentColor(0x00ff88);
-
-    headerContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '# 🛒 Services & Produkte\n' +
-        'Professionelle Entwicklungsdienstleistungen für dein Projekt.\n' +
-        'Jedes Projekt wird individuell auf deine Bedürfnisse zugeschnitten.'
-      )
-    );
-
-    headerContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-    headerContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '**Technologien:** JavaScript · Node.js · Express · HTML/CSS · SQLite · Discord.js · Docker · Git\n' +
-        '**Erfahrung:** Web-Apps · APIs · Dashboards · Discord Bots · Custom Tools'
-      )
-    );
-
+    const blocks = [
+      '## 🛒 Leistungen\n-# ✨ Individuelle Software, vom ersten Entwurf bis zum Betrieb.',
+      ...productList.map(p => {
+        const features = String(p.features || '').split('\n').map(f => f.replace(/^[^\p{L}\p{N}]+/u, '').trim()).filter(Boolean);
+        return `### ${p.emoji ? `${p.emoji} ` : ''}${p.name}${p.price ? `  ·  💰 ${p.price}` : ''}` +
+          (p.description ? `\n${p.description}` : '') +
+          (features.length ? `\n-# ${features.join('  ·  ')}` : '');
+      }),
+    ];
+    const pages = this._pages(blocks);
+    const ticket = this.getConfig('channel_support');
+    const last = pages.at(-1);
+    last.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+    last.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      `💡 Interesse? Eröffne ein Ticket${ticket ? ` in <#${ticket}>` : ''}. Jedes Angebot richtet sich nach dem Umfang.`
+    ));
+    last.addActionRowComponents(new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setLabel('Portfolio ansehen').setEmoji('🌍').setStyle(ButtonStyle.Link).setURL('https://mas0n1x.online')
+    ));
     const sentMessages = [];
-
-    // Send header
-    const headerMsg = await out.send({
-      components: [headerContainer],
-      flags: CV2_FLAGS,
-    });
-    sentMessages.push(headerMsg.id);
-
-    // Send each product as its own message with a container
-    for (const product of productList) {
-      const productContainer = new ContainerBuilder()
-        .setAccentColor(this._parseColor(product.color || '#00ff88'));
-
-      // Product header with name and price
-      let titleLine = `## ${product.emoji || ''} ${product.name}`.trim();
-      productContainer.addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(titleLine)
-      );
-
-      // Description
-      if (product.description) {
-        productContainer.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(product.description)
-        );
-      }
-
-      productContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-      // Features and price side by side
-      let detailsText = '';
-      if (product.features) {
-        detailsText += `### 📋 Features\n${product.features}\n`;
-      }
-      if (product.price) {
-        detailsText += `\n**💰 Preis:** ${product.price}`;
-      }
-
-      if (detailsText) {
-        productContainer.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(detailsText.trim())
-        );
-      }
-
-      const sent = await out.send({
-        components: [productContainer],
-        flags: CV2_FLAGS,
-      });
-      sentMessages.push(sent.id);
-    }
-
-    // Closing container with CTA
-    const ctaContainer = new ContainerBuilder()
-      .setAccentColor(0x00d4ff);
-
-    ctaContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '### 💡 Interesse an einem Projekt?\n' +
-        'Erstelle ein **Ticket** oder besuche das **[Portfolio](https://mas0n1x.online)** für weitere Informationen.\n' +
-        'Wir freuen uns auf deine Anfrage!'
-      )
-    );
-
-    const ctaMsg = await out.send({
-      components: [ctaContainer],
-      flags: CV2_FLAGS,
-    });
-    sentMessages.push(ctaMsg.id);
-
+    for (const page of pages) sentMessages.push((await out.send({ components: [page], flags: CV2_FLAGS })).id);
     await out.finish();
     this.log('products', channelId, null, null, { count: sentMessages.length });
     return sentMessages;
@@ -1994,17 +1766,17 @@ class DiscordBot {
       if (!url) return container.addTextDisplayComponents(text(content));
       return container.addSectionComponents(new SectionBuilder()
         .addTextDisplayComponents(text(content))
-        .setButtonAccessory(new ButtonBuilder().setLabel(cta || 'Ansehen').setURL(url).setStyle(ButtonStyle.Link)));
+        .setButtonAccessory(new ButtonBuilder().setLabel(cta || 'Ansehen').setEmoji('🔗').setURL(url).setStyle(ButtonStyle.Link)));
     };
     const line = (p) => {
       const s = PROJECT_STATUS[p.status] || PROJECT_STATUS.in_progress;
-      return `**${p.name}**  ${s.dot} ${s.label}` +
+      return `${PROJECT_EMOJI[p.name] || '📦'} **${p.name}**  ${s.dot} ${s.label}` +
         (p.desc ? `\n${p.desc.length > 160 ? `${p.desc.slice(0, 157)}…` : p.desc}` : '') +
         (p.meta.length ? `\n-# ${p.meta.join('  ·  ')}` : '');
     };
     const divider = () => container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
 
-    container.addTextDisplayComponents(text('## 🚀 Projekte\n-# Woran ich arbeite — vom verkauften Produkt bis zum Feierabend-Projekt.'));
+    container.addTextDisplayComponents(text('## 🚀 Projekte\n-# Woran ich arbeite – vom verkauften Produkt bis zum Feierabend-Projekt.'));
     divider();
 
     const family = projects.filter(p => /Net$/.test(p.name));
@@ -2013,7 +1785,7 @@ class DiscordBot {
       const modules = family.filter(p => p !== lawnet)
         .map(p => (p.url ? `[${p.name}](${p.url})` : p.name)).join('  ·  ');
       add(line(lawnet), 'https://lawnet.sale', 'Zum Shop');
-      if (modules) container.addTextDisplayComponents(text(`Module der LawNet-Familie: ${modules}`));
+      if (modules) container.addTextDisplayComponents(text(`🧩 **Module:** ${modules}`));
       divider();
     }
 
@@ -2023,7 +1795,7 @@ class DiscordBot {
       if (i < singles.length - 1) container.addSeparatorComponents(new SeparatorBuilder().setDivider(false));
     });
     divider();
-    container.addTextDisplayComponents(text('-# Interesse an einer Zusammenarbeit? Öffne ein Ticket im Support-Kanal.'));
+    container.addTextDisplayComponents(text('-# 🤝 Interesse an einer Zusammenarbeit? Eröffne ein Ticket im Support-Kanal.'));
     return container;
   }
 
@@ -2096,7 +1868,7 @@ class DiscordBot {
     const links = configuredLinks.length > 0 ? configuredLinks : DEFAULT_SOCIALS.links;
 
     const container = new ContainerBuilder()
-      .setAccentColor(0x00d4ff);
+      .setAccentColor(BRAND);
 
     container.addTextDisplayComponents(
       new TextDisplayBuilder().setContent(`## ${title}\n-# ${description}`)
@@ -2133,7 +1905,7 @@ class DiscordBot {
         new TextDisplayBuilder().setContent(
           plain.map(l => {
             const value = (l.url || '').replace(/^mailto:/i, '');
-            return `${l.emoji || '📧'} **${l.name}** — ${value || l.description || ''}`.trim();
+            return `${l.emoji || '📧'} **${l.name}**  ·  ${value || l.description || ''}`.trim();
           }).join('\n')
         )
       );
@@ -2165,51 +1937,18 @@ class DiscordBot {
       .filter(c => c && String(c.name || '').trim());
     if (categories.length === 0) throw new Error('Keine gültige Ticket-Kategorie konfiguriert');
 
-    // Main info container
-    const infoContainer = new ContainerBuilder()
-      .setAccentColor(0x00ff88);
-
-    infoContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '# 🎫 Support & Tickets\n' +
-        'Du brauchst Hilfe oder hast eine Anfrage? Erstelle ein Ticket und unser Team kümmert sich darum!'
-      )
-    );
-
+    const infoContainer = new ContainerBuilder().setAccentColor(BRAND);
+    infoContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '## 🎫 Support\nWähle unten eine Kategorie. Es öffnet sich ein privater Kanal, den nur du und das Team sehen.'
+    ));
     infoContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-    infoContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '### 📌 So funktioniert es\n' +
-        '**1.** Wähle eine passende Kategorie aus den Buttons unten\n' +
-        '**2.** Ein privater Kanal wird automatisch für dich erstellt\n' +
-        '**3.** Beschreibe dein Anliegen so detailliert wie möglich\n' +
-        '**4.** Unser Team wird sich schnellstmöglich bei dir melden'
-      )
-    );
-
+    infoContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      categories.map(cat => `${cat.emoji || '📝'} **${cat.name}**\n-# ${cat.description || ''}`.trim()).join('\n')
+    ));
     infoContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-    // Build category descriptions
-    const categoriesText = categories.map(cat =>
-      `${cat.emoji || '📝'} **${cat.name}** — ${cat.description || 'Keine Beschreibung'}`
-    ).join('\n');
-
-    infoContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `### 📂 Kategorien\n${categoriesText}`
-      )
-    );
-
-    infoContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-    infoContainer.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '### ⏱️ Bearbeitungszeit\n' +
-        'Tickets werden in der Regel innerhalb von **24 Stunden** bearbeitet.\n' +
-        'Bitte erstelle pro Anliegen nur **ein** Ticket.'
-      )
-    );
+    infoContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '-# ⏱️ Antwort in der Regel innerhalb von 24 Stunden  ·  ☝️ ein Ticket pro Anliegen'
+    ));
 
     // Category buttons
     const rows = [];
@@ -2222,7 +1961,7 @@ class DiscordBot {
       const button = new ButtonBuilder()
         .setCustomId(`ticket_create_${cat.name}`)
         .setLabel(cat.name)
-        .setStyle(ButtonStyle.Primary);
+        .setStyle(ButtonStyle.Secondary);
       if (cat.emoji) button.setEmoji(cat.emoji);
       currentRow.addComponents(button);
     });
@@ -2381,7 +2120,7 @@ class DiscordBot {
         .setTitle('📩 Neue Projektanfrage')
         .setDescription(`Anfrage **#${request.id}** ist über das Portfolio eingegangen.`)
         .addFields(fields)
-        .setColor(0x6366f1)
+        .setColor(BRAND)
         .setTimestamp()
         .setFooter({ text: 'Mas0n1x Portfolio · Projektanfrage' });
 
@@ -2665,47 +2404,25 @@ class DiscordBot {
     const infoUrl = this._mcInfoUrl();
     const online = !!status?.online;
 
-    const container = new ContainerBuilder().setAccentColor(online ? 0x00ff88 : 0xff4444);
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '# ⛏️ Minecraft Server\n' +
-        (online ? 'Der Server ist **online** — komm vorbei!' : 'Der Server ist aktuell **offline**.')
-      )
-    );
-
+    const container = new ContainerBuilder().setAccentColor(online ? BRAND : 0xff4444);
+    const p = status?.players || {};
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      `## ⛏️ Minecraft\n${online ? `🟢 **Online**  ·  👥 ${p.online ?? 0} von ${p.max ?? '?'} Spielern` : '🔴 **Offline**'}`
+    ));
     container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-
-    let info = `${online ? '🟢 **Online**' : '🔴 **Offline**'}\n`;
-    info += `🌐 **Server-IP:** \`${ip}\`\n`;
-    if (online) {
-      const p = status.players || {};
-      info += `👥 **Spieler:** ${p.online ?? 0} / ${p.max ?? '?'}\n`;
-      if (status.version?.name_clean) info += `📦 **Version:** ${status.version.name_clean}\n`;
-      const names = Array.isArray(p.list) ? p.list.map(x => x.name_clean).filter(Boolean) : [];
-      if (names.length) {
-        info += `🎮 **Gerade online:** ${names.slice(0, 20).join(', ')}${names.length > 20 ? ' …' : ''}\n`;
-      }
-    }
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(info.trim()));
-
-    if (online && status.motd?.clean) {
-      container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-      container.addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(`-# ${String(status.motd.clean).replace(/\s+/g, ' ').trim().substring(0, 200)}`)
-      );
-    }
+    const names = Array.isArray(p.list) ? p.list.map(x => x.name_clean).filter(Boolean) : [];
+    const info = [`🌐 **Adresse**  \`${ip}\``];
+    if (online && status.version?.name_clean) info.push(`📦 **Version**  ${status.version.name_clean}`);
+    if (online && names.length) info.push(`🎮 **Gerade da**  ${names.slice(0, 20).join(', ')}${names.length > 20 ? ' …' : ''}`);
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(info.join('\n')));
 
     if (mapUrl || infoUrl) {
       const buttons = [];
-      if (mapUrl) buttons.push(new ButtonBuilder().setLabel('Live-Map öffnen').setEmoji('🗺️').setStyle(ButtonStyle.Link).setURL(mapUrl));
+      if (mapUrl) buttons.push(new ButtonBuilder().setLabel('Live-Map').setEmoji('🗺️').setStyle(ButtonStyle.Link).setURL(mapUrl));
       if (infoUrl) buttons.push(new ButtonBuilder().setLabel('Server-Seite').setEmoji('🔗').setStyle(ButtonStyle.Link).setURL(infoUrl));
       container.addActionRowComponents(new ActionRowBuilder().addComponents(buttons));
     }
-
-    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`-# 🔄 Zuletzt aktualisiert <t:${updatedUnix}:R>`)
-    );
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# 🔄 Stand <t:${updatedUnix}:R>`));
 
     return [container];
   }
