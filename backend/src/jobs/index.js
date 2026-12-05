@@ -20,6 +20,7 @@ import { recordDiskDaily, recordDiskMounts, pruneDiskDaily, getDiskForecast } fr
 import { checkFleetImageUpdates } from '../services/imageUpdates.js';
 import { wss, broadcast } from '../ws/dashboard.js';
 import { makeJob, withTimeout, forEachServer } from './hilfen.js';
+import { entprelleContainer } from './containerEntprellung.js';
 
 export function starteJobs() {
   // Previous container states for crash detection — pro Server getrennt
@@ -27,6 +28,7 @@ export function starteJobs() {
   // Server-Durchlauf den Zustand des vorigen und die Crash-Erkennung
   // vergleicht Container gegen den falschen Server.
   let previousContainerStatesByServer = new Map();
+  const containerAusfaelle = new Map();
   // Previous uptime per server (seconds) for reboot detection
   let previousUptimeSeconds = new Map();
 
@@ -193,23 +195,16 @@ export function starteJobs() {
           ? await withTimeout(dockerMod.getContainers(dockerInst), 12000, 'docker').catch(() => null)
           : null;
 
-        // Detect crashed + restarted containers
-        const crashedContainers = [];
-        const restartedContainers = [];
+        // Detect crashed + restarted containers — erst melden, wenn ein Container
+        // länger unten bleibt; Neustarts durch Deploys erzeugen so keine Meldungen.
         const currentStates = new Map();
         containers?.forEach(c => currentStates.set(c.id, c.state));
 
         const prevStates = (containers && previousContainerStatesByServer.get(server.id)) || new Map();
-        for (const [id, prevState] of prevStates) {
-          const currentState = currentStates.get(id);
-          if (prevState === 'running' && currentState && currentState !== 'running') {
-            const c = containers.find(x => x.id === id);
-            if (c) crashedContainers.push(c);
-          } else if (prevState && prevState !== 'running' && currentState === 'running') {
-            const c = containers.find(x => x.id === id);
-            if (c) restartedContainers.push(c);
-          }
-        }
+        if (!containerAusfaelle.has(server.id)) containerAusfaelle.set(server.id, new Map());
+        const { crashedContainers, restartedContainers } = containers
+          ? entprelleContainer(containerAusfaelle.get(server.id), prevStates, containers, Date.now())
+          : { crashedContainers: [], restartedContainers: [] };
         if (containers) previousContainerStatesByServer.set(server.id, currentStates);
 
         // Reboot-Erkennung über Uptime-Rückgang

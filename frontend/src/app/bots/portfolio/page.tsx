@@ -339,7 +339,7 @@ export default function PortfolioBotPage() {
               <div className="space-y-4">
                 <div className="glass-card rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                   <div>
-                    <EmojiField label="Regel-Reaktion (vergibt die Auto-Rolle)" value={cfg.rules_reaction_emoji || ''} onChange={v => set('rules_reaction_emoji', v)} />
+                    <EmojiField label="Emoji des Regel-Buttons (vergibt die Auto-Rolle)" value={cfg.rules_reaction_emoji || ''} onChange={v => set('rules_reaction_emoji', v)} />
                   </div>
                   <Field label="ID der geposteten Regel-Nachricht" value={cfg.rules_message_id || ''} onChange={v => set('rules_message_id', v)} placeholder="wird beim Posten gesetzt" mono />
                 </div>

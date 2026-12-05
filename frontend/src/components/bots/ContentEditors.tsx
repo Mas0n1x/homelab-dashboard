@@ -505,7 +505,7 @@ export function RulesMessageEditor({ title, action, value, onChange }: {
               label="Text der Akzeptieren-Nachricht (Fußzeile)"
               value={data.footer || ''}
               onChange={v => write({ ...data, footer: v })}
-              placeholder="Reagiere mit ✅ um die Regeln zu akzeptieren!"
+              placeholder="Klicke auf den Button, um die Regeln zu akzeptieren."
             />
             <div className="flex items-center justify-between pt-1">
               <span className="text-[12px] text-white/55">

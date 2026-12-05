@@ -297,6 +297,12 @@ function createPortfolioRouter(bot) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // Tagesbericht sofort auslösen (läuft sonst abends von selbst)
+  router.post('/send-digest', async (req, res) => {
+    try { res.json({ success: true, sent: await bot.sendDigests() }); }
+    catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   router.post('/send-rules', async (req, res) => {
     try {
       const channelId = req.body.channelId || bot.getConfig('channel_rules');

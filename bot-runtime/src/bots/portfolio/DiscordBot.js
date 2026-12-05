@@ -98,7 +98,45 @@ const PROJECT_STATUS = {
 
 // Höchstzahl der Projekte insgesamt und je Nachricht (Discord erlaubt 40 Komponenten pro Nachricht).
 const MAX_PROJECTS = 24;
-const PROJECTS_PER_MESSAGE = 8;
+const MAX_SINGLE_PROJECTS = 7; // einzeln gezeigte Einträge neben der LawNet-Familie
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TRANSCRIPT_BYTES = 9.5 * 1024 * 1024; // Upload-Grenze ohne Server-Boost
+const TICKET_REMINDER_TITLE = '⏳ Ist dein Anliegen erledigt?';
+const DIGEST_STATUS = /^✅ .*(backup|sicherung|image-update)/i;
+
+function digestLines(kind, items) {
+  if (kind === 'github') {
+    const repos = new Map();
+    for (const p of items) {
+      const r = repos.get(p.repo) || { commits: [], compare: null };
+      r.commits.push(...p.commits);
+      r.compare = p.compare || r.compare;
+      repos.set(p.repo, r);
+    }
+    return [...repos].map(([repo, r]) => [
+      `**${repo}** — ${r.commits.length} Commit${r.commits.length === 1 ? '' : 's'}`,
+      ...r.commits.slice(-5).map(c => `• ${c.slice(0, 120)}`),
+      ...(r.commits.length > 5 ? [`-# +${r.commits.length - 5} weitere${r.compare ? ` · [letzter Vergleich](${r.compare})` : ''}`] : []),
+    ].join('\n'));
+  }
+  return items.map(p => {
+    const title = String(p.title || 'Ohne Titel').replace(/[\[\]]/g, '').slice(0, 110);
+    const text = p.url ? `[${title}](${p.url})` : title;
+    return kind === 'status' ? `${text} · <t:${Math.floor(p.at / 1000)}:t>` : `• ${text}`;
+  });
+}
+
+// Zeilen auf Embeds verteilen (Beschreibung höchstens 4096 Zeichen).
+function digestPages(lines) {
+  const pages = [''];
+  for (const line of lines) {
+    const part = line.slice(0, 3900);
+    if (pages.at(-1) && pages.at(-1).length + part.length > 3900) pages.push('');
+    pages[pages.length - 1] += `${pages.at(-1) ? '\n' : ''}${part}`;
+  }
+  return pages;
+}
 
 // Notfallliste: greift nur, wenn das Portfolio keine Projekte liefert.
 // status: 'live' (grün), 'dev' (gelb), 'building' (blau). since/stack: Freitext.
@@ -413,6 +451,7 @@ class DiscordBot {
     if (this.client) {
       this._stopServersRefresh();
       this._stopMinecraftRefresh();
+      this._stopHousekeeping();
       this.log('system', null, null, null, { action: 'bot_stopped' });
       await this.client.destroy();
       this.client = null;
@@ -538,11 +577,12 @@ class DiscordBot {
       this._startServersRefresh();
       this._startMinecraftRefresh();
       this._warmMemberCache();
+      this._startHousekeeping();
     });
 
     this.client.on(Events.GuildMemberAdd, (member) => this._onMemberJoin(member));
     this.client.on(Events.GuildMemberRemove, (member) => this._onMemberLeave(member));
-    this.client.on(Events.MessageReactionAdd, (reaction, user) => this._onReactionAdd(reaction, user));
+    this.client.on(Events.MessageCreate, (message) => this._collectForDigest(message));
     this.client.on(Events.InteractionCreate, (interaction) => this._onInteraction(interaction));
     this.client.on(Events.GuildBanAdd, (ban) => this._onModAction('ban', ban));
     this.client.on(Events.GuildBanRemove, (ban) => this._onModAction('unban', ban));
@@ -567,6 +607,22 @@ class DiscordBot {
     } catch (e) {
       console.error('Mitglieder-Cache konnte nicht geladen werden:', e.message);
     }
+  }
+
+  // Neue Nachrichten posten und erst danach die vorherigen derselben Art löschen —
+  // so bleibt der Kanal nie leer, wenn das Senden scheitert.
+  _replacing(channel, key) {
+    const prev = this._parseJSON(this.getConfig(key), []);
+    const ids = [];
+    return {
+      send: async (payload) => { const m = await channel.send(payload); ids.push(m.id); return m; },
+      finish: async () => {
+        for (const id of Array.isArray(prev) ? prev : []) {
+          try { await (await channel.messages.fetch(id)).delete(); } catch { /* schon weg */ }
+        }
+        this.setConfig(key, JSON.stringify(ids));
+      },
+    };
   }
 
   // ── Welcome (Components V2) ────────────────────────────────────
@@ -791,27 +847,30 @@ class DiscordBot {
     }
   }
 
-  // ── Auto-Role via Reaction ──────────────────────────────────────
+  // ── Verifizierung per Button unter den Regeln ──────────────────
 
-  async _onReactionAdd(reaction, user) {
-    if (user.bot) return;
+  _rulesAcceptRow() {
+    const button = new ButtonBuilder().setCustomId('rules_accept').setLabel('Regeln akzeptieren').setStyle(ButtonStyle.Success);
+    const emoji = this.getConfig('rules_reaction_emoji') || '✅';
+    if (emoji) button.setEmoji(emoji);
+    return new ActionRowBuilder().addComponents(button);
+  }
 
-    if (reaction.partial) {
-      try { await reaction.fetch(); } catch { return; }
-    }
-
-    const rulesMessageId = this.getConfig('rules_message_id');
-    if (!rulesMessageId || reaction.message.id !== rulesMessageId) return;
-
+  async _handleRulesAccept(interaction) {
     const roleId = this.getConfig('role_autorole') || '1412684258631356416';
-    const guild = reaction.message.guild;
-
+    await interaction.deferReply({ flags: 64 });
     try {
-      const member = await guild.members.fetch(user.id);
+      const member = await interaction.guild.members.fetch(interaction.user.id);
+      if (member.roles.cache.has(roleId)) {
+        return await interaction.editReply('Du bist bereits freigeschaltet.');
+      }
       await member.roles.add(roleId);
-      this.log('autorole', reaction.message.channel.id, null, user.id, { role: roleId, username: user.username });
+      this.log('autorole', interaction.channelId, null, member.id, { role: roleId, username: member.user.username });
+      const community = this.getConfig('channel_community');
+      await interaction.editReply(`Willkommen! Der Server ist jetzt für dich freigeschaltet.${community ? ` Stell dich gern in <#${community}> vor.` : ''}`);
     } catch (e) {
       console.error('Auto-role error:', e.message);
+      await interaction.editReply('Freischalten hat nicht geklappt. Bitte melde dich beim Team.').catch(() => {});
     }
   }
 
@@ -828,7 +887,11 @@ class DiscordBot {
 
     if (!interaction.isButton()) return;
 
-    if (interaction.customId.startsWith('ticket_create_')) {
+    if (interaction.customId === 'rules_accept') {
+      await this._handleRulesAccept(interaction);
+    } else if (interaction.customId.startsWith('ticket_rate_')) {
+      await this._handleTicketRating(interaction);
+    } else if (interaction.customId.startsWith('ticket_create_')) {
       const category = interaction.customId.replace('ticket_create_', '');
       await this._handleTicketCreate(interaction, category);
     } else if (interaction.customId === 'ticket_close') {
@@ -844,14 +907,21 @@ class DiscordBot {
     if (!ticketCategoryId) {
       return interaction.reply({ content: 'Ticket-System nicht konfiguriert.', flags: 64 });
     }
+    // Sofort bestätigen: Kanal anlegen und befüllen dauert oft länger als 3 Sekunden.
+    await interaction.deferReply({ flags: 64 });
+    this._ticketsCreating ||= new Set();
+    if (this._ticketsCreating.has(interaction.user.id)) {
+      return interaction.editReply('Dein Ticket wird gerade erstellt.');
+    }
 
     const existingChannel = guild.channels.cache.find(
       ch => ch.parentId === ticketCategoryId && ch.topic?.includes(`ticket-owner:${interaction.user.id}`)
     );
     if (existingChannel) {
-      return interaction.reply({ content: `Du hast bereits ein offenes Ticket: ${existingChannel}`, flags: 64 });
+      return interaction.editReply(`Du hast bereits ein offenes Ticket: ${existingChannel}`);
     }
 
+    this._ticketsCreating.add(interaction.user.id);
     try {
       const permissionOverwrites = [
         { id: guild.id, deny: [PermissionsBitField.Flags.ViewChannel] },
@@ -932,15 +1002,17 @@ class DiscordBot {
         flags: CV2_FLAGS,
       });
 
-      await interaction.reply({ content: `Ticket erstellt: ${ticketChannel}`, flags: 64 });
+      await interaction.editReply(`Ticket erstellt: ${ticketChannel}`);
       this.log('ticket', ticketChannel.id, null, interaction.user.id, { category, action: 'created' });
     } catch (e) {
       console.error('Ticket create error:', e.message);
-      await interaction.reply({ content: 'Fehler beim Erstellen des Tickets.', flags: 64 }).catch(() => {});
+      await interaction.editReply('Fehler beim Erstellen des Tickets.').catch(() => {});
+    } finally {
+      this._ticketsCreating.delete(interaction.user.id);
     }
   }
 
-  // Gesamten Ticket-Verlauf als Textdatei (höchstens 1000 Nachrichten).
+  // Gesamten Ticket-Verlauf samt Anhängen laden (höchstens 1000 Nachrichten).
   async _ticketTranscript(channel) {
     const all = [];
     let before;
@@ -950,17 +1022,65 @@ class DiscordBot {
       if (batch.size < 100) break;
       before = batch.last().id;
     }
-    const lines = all.reverse().map(m => {
-      const files = [...m.attachments.values()].map(f => ` [Anhang: ${f.name} ${f.url}]`).join('');
+
+    const files = [];
+    const lines = [];
+    for (const m of all.reverse()) {
+      let notes = '';
+      for (const a of m.attachments.values()) {
+        const name = `${files.length + 1}-${a.name}`;
+        if (a.size > TRANSCRIPT_BYTES) {
+          notes += ` [Anhang zu groß, nicht gesichert: ${a.name}]`;
+          continue;
+        }
+        const r = await fetch(a.url);
+        if (!r.ok) throw new Error(`Anhang ${a.name}: HTTP ${r.status}`);
+        files.push({ name, attachment: Buffer.from(await r.arrayBuffer()) });
+        notes += ` [Anhang: ${name}]`;
+      }
       const embeds = m.embeds.map(e => ` [Embed: ${e.title || e.description || ''}]`).join('');
-      return `[${m.createdAt.toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}] ${m.author.tag}: ${m.content}${files}${embeds}`;
-    });
-    return Buffer.from(lines.join('\n') || 'Keine Nachrichten.', 'utf8');
+      lines.push(`[${m.createdAt.toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}] ${m.author.tag}: ${m.content}${notes}${embeds}`);
+    }
+    return { text: Buffer.from(lines.join('\n') || 'Keine Nachrichten.', 'utf8'), files };
+  }
+
+  // Verlauf sichern, Ersteller um Bewertung bitten, Kanal löschen.
+  async _closeTicket(channel, closedBy) {
+    const ownerId = channel.topic?.match(/ticket-owner:(\d+)/)?.[1];
+    const logChannelId = this.getConfig('channel_ticket_logs');
+
+    if (logChannelId) {
+      // Schlägt das Sichern fehl, bleibt der Kanal bestehen.
+      const { text, files } = await this._ticketTranscript(channel);
+      const logChannel = await this.client.channels.fetch(logChannelId);
+      const embed = new EmbedBuilder()
+        .setTitle('Ticket geschlossen')
+        .setDescription(`**Channel:** ${channel.name}\n**Ersteller:** ${ownerId ? `<@${ownerId}>` : 'unbekannt'}\n**Geschlossen von:** ${closedBy}`)
+        .setColor(0xff4444)
+        .setTimestamp();
+      await logChannel.send({ embeds: [embed], files: [{ attachment: text, name: `${channel.name}.txt` }] });
+
+      // Anhänge in Paketen nachreichen (höchstens 10 Dateien je Nachricht).
+      let pack = [], bytes = 0;
+      for (const f of files) {
+        if (pack.length === 10 || bytes + f.attachment.length > TRANSCRIPT_BYTES) {
+          await logChannel.send({ content: `Anhänge zu ${channel.name}`, files: pack });
+          pack = []; bytes = 0;
+        }
+        pack.push(f); bytes += f.attachment.length;
+      }
+      if (pack.length) await logChannel.send({ content: `Anhänge zu ${channel.name}`, files: pack });
+    }
+
+    this.log('ticket', channel.id, null, ownerId || null, { action: 'closed', channelName: channel.name });
+    if (ownerId) await this._askTicketRating(ownerId, channel);
+    setTimeout(() => {
+      channel.delete().catch(e => console.error('Ticket delete error:', e.message));
+    }, 5000);
   }
 
   async _handleTicketClose(interaction) {
     const channel = interaction.channel;
-    const logChannelId = this.getConfig('channel_ticket_logs');
     const supportRoleId = this.getConfig('role_support');
 
     const allowed = channel.topic?.includes(`ticket-owner:${interaction.user.id}`)
@@ -970,29 +1090,157 @@ class DiscordBot {
       return interaction.reply({ content: 'Dieses Ticket dürfen nur der Ersteller oder das Team schließen.', flags: 64 });
     }
 
+    // Sofort bestätigen: das Sichern darf länger als 3 Sekunden dauern.
+    await interaction.deferReply();
+    this._ticketsClosing ||= new Set();
+    if (this._ticketsClosing.has(channel.id)) return interaction.editReply('Das Ticket wird bereits geschlossen.');
+    this._ticketsClosing.add(channel.id);
     try {
-      if (logChannelId) {
-        // Schlägt das Sichern fehl, bleibt der Kanal bestehen.
-        const transcript = await this._ticketTranscript(channel);
-        const logChannel = await this.client.channels.fetch(logChannelId);
-        const embed = new EmbedBuilder()
-          .setTitle('Ticket geschlossen')
-          .setDescription(`**Channel:** ${channel.name}\n**Geschlossen von:** <@${interaction.user.id}>`)
-          .setColor(0xff4444)
-          .setTimestamp();
-        await logChannel.send({ embeds: [embed], files: [{ attachment: transcript, name: `${channel.name}.txt` }] });
-      }
-
-      await interaction.reply({ content: 'Ticket wird in 5 Sekunden geschlossen...' });
-      this.log('ticket', channel.id, null, interaction.user.id, { action: 'closed', channelName: channel.name });
-
-      setTimeout(() => {
-        channel.delete().catch(e => console.error('Ticket delete error:', e.message));
-      }, 5000);
+      await this._closeTicket(channel, `<@${interaction.user.id}>`);
+      await interaction.editReply('Verlauf gesichert, das Ticket wird in 5 Sekunden geschlossen …');
     } catch (e) {
       console.error('Ticket close error:', e.message);
-      await interaction.reply({ content: 'Ticket konnte nicht geschlossen werden — der Verlauf ließ sich nicht sichern.', flags: 64 }).catch(() => {});
+      await interaction.editReply('Ticket konnte nicht geschlossen werden — der Verlauf ließ sich nicht sichern.').catch(() => {});
+    } finally {
+      this._ticketsClosing.delete(channel.id);
     }
+  }
+
+  async _askTicketRating(userId, channel) {
+    try {
+      const user = await this.client.users.fetch(userId);
+      const row = new ActionRowBuilder().addComponents([1, 2, 3, 4, 5].map(n => new ButtonBuilder()
+        .setCustomId(`ticket_rate_${channel.id}_${n}`)
+        .setLabel(`${n} ⭐`)
+        .setStyle(n >= 4 ? ButtonStyle.Success : n === 3 ? ButtonStyle.Secondary : ButtonStyle.Danger)));
+      const embed = new EmbedBuilder()
+        .setColor(0x00ff88)
+        .setTitle('Wie war der Support?')
+        .setDescription(`Dein Ticket **${channel.name}** auf dem Mas0n1x DEV Server wurde geschlossen. Wie zufrieden warst du?`);
+      await user.send({ embeds: [embed], components: [row] });
+    } catch { /* DMs deaktiviert — dann ohne Bewertung */ }
+  }
+
+  async _handleTicketRating(interaction) {
+    const [, , channelId, value] = interaction.customId.split('_');
+    const n = Number(value);
+    if (!(n >= 1 && n <= 5)) return;
+    // Buttons verschwinden mit dem Update — pro Ticket nur eine Bewertung.
+    await interaction.update({ content: `Danke für deine Bewertung: ${'⭐'.repeat(n)}`, embeds: [], components: [] });
+    this.log('ticket', channelId, null, interaction.user.id, { action: 'rated', rating: n });
+    try {
+      const logChannel = await this.client.channels.fetch(this.getConfig('channel_ticket_logs'));
+      await logChannel.send({ embeds: [new EmbedBuilder()
+        .setColor(n >= 4 ? 0x22c55e : n === 3 ? 0xf59e0b : 0xdc2626)
+        .setDescription(`${'⭐'.repeat(n)}${'☆'.repeat(5 - n)}  Bewertung von <@${interaction.user.id}>`)
+        .setTimestamp()] });
+    } catch (e) { console.error('Ticket rating log:', e.message); }
+  }
+
+  // Nach 7 Tagen Stille erinnern, nach 3 weiteren Tagen schließen. Der Zustand
+  // steckt in der letzten Nachricht des Kanals — es braucht keine eigene Tabelle.
+  async _checkInactiveTickets() {
+    const categoryId = this.getConfig('channel_tickets');
+    const guild = this.client?.guilds.cache.get(this.getConfig('guild_id'));
+    if (!categoryId || !guild) return;
+
+    const tickets = guild.channels.cache.filter(c => c.parentId === categoryId && c.topic?.includes('ticket-owner:'));
+    for (const channel of tickets.values()) {
+      try {
+        const last = (await channel.messages.fetch({ limit: 1 })).first();
+        const age = Date.now() - (last?.createdTimestamp ?? channel.createdTimestamp);
+        const reminded = last?.author.id === this.client.user.id && last.embeds[0]?.title === TICKET_REMINDER_TITLE;
+        if (reminded) {
+          if (age >= 3 * DAY_MS) await this._closeTicket(channel, 'automatisch (Inaktivität)');
+        } else if (age >= 7 * DAY_MS) {
+          const ownerId = channel.topic.match(/ticket-owner:(\d+)/)[1];
+          await channel.send({
+            content: `<@${ownerId}>`,
+            embeds: [new EmbedBuilder().setColor(0xf59e0b).setTitle(TICKET_REMINDER_TITLE)
+              .setDescription('In diesem Ticket war seit 7 Tagen nichts mehr los. Antworte kurz, wenn du noch Hilfe brauchst — sonst wird es in 3 Tagen automatisch geschlossen.')],
+            components: [new ActionRowBuilder().addComponents(
+              new ButtonBuilder().setCustomId('ticket_close').setLabel('Jetzt schließen').setEmoji('🔒').setStyle(ButtonStyle.Secondary))],
+          });
+        }
+      } catch (e) { console.error(`Ticket-Inaktivität ${channel.name}:`, e.message); }
+    }
+  }
+
+  // ── Regelmäßige Aufgaben ───────────────────────────────────────
+
+  _startHousekeeping() {
+    this._stopHousekeeping();
+    const run = (name, fn) => fn().catch(e => console.error(`${name}:`, e.message));
+    this._housekeeping = [
+      setInterval(() => run('Ticket-Inaktivität', () => this._checkInactiveTickets()), 60 * 60 * 1000),
+      setInterval(() => run('Tagesbericht', () => this._digestIfDue()), 10 * 60 * 1000),
+      setInterval(() => run('Projekte-Refresh', () => this._refreshProjectsMessage()), 6 * 60 * 60 * 1000),
+    ];
+    setTimeout(() => run('Projekte-Refresh', () => this._refreshProjectsMessage()), 60 * 1000);
+  }
+
+  _stopHousekeeping() {
+    (this._housekeeping || []).forEach(clearInterval);
+    this._housekeeping = [];
+  }
+
+  // ── Tagesberichte: Erfolgsmeldungen sammeln statt einzeln zeigen ──
+
+  _queueDigest(kind, payload) {
+    this.dbRun('INSERT INTO digest_queue (kind, payload) VALUES (?, ?)', [kind, JSON.stringify(payload)]);
+  }
+
+  // Webhook-Meldungen einsammeln: Etsy komplett, im Statuskanal nur Erfolge der
+  // Sicherungen und Image-Updates. Fehler bleiben sofort sichtbar stehen.
+  async _collectForDigest(message) {
+    if (!message.webhookId) return;
+    const embed = message.embeds[0];
+    const title = embed?.title || '';
+    let kind = null;
+    if (message.channelId === this.getConfig('digest_etsy_channel')) kind = 'etsy';
+    else if (message.channelId === this.getConfig('digest_status_channel') && DIGEST_STATUS.test(title)) kind = 'status';
+    if (!kind) return;
+
+    try {
+      this._queueDigest(kind, {
+        title: title || message.content.split('\n')[0],
+        url: embed?.url || message.content.match(/https?:\/\/\S+/)?.[0] || null,
+        at: message.createdTimestamp,
+      });
+      await message.delete();
+    } catch (e) { console.error('Digest-Sammler:', e.message); }
+  }
+
+  async _digestIfDue() {
+    const now = new Date();
+    const today = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const hour = Number(now.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).slice(0, 2));
+    if (hour < Number(this.getConfig('digest_hour') || 20) || this.getConfig('digest_last_date') === today) return;
+    await this.sendDigests();
+    this.setConfig('digest_last_date', today);
+  }
+
+  async sendDigests() {
+    if (!this.client || !this.isConnected) throw new Error('Bot nicht verbunden');
+    const targets = {
+      github: { channel: this.getConfig('channel_github'), title: '👑 GitHub — Tagesbericht', color: 0x00ff88 },
+      status: { channel: this.getConfig('digest_status_channel'), title: '✅ Sicherungen & Updates — Tagesbericht', color: 0x22c55e },
+      etsy: { channel: this.getConfig('digest_etsy_channel'), title: '🛒 Etsy-Recherche — Tagesbericht', color: 0xf1641e },
+    };
+    const sentKinds = [];
+    for (const [kind, t] of Object.entries(targets)) {
+      const rows = this.dbAll('SELECT id, payload FROM digest_queue WHERE kind = ? ORDER BY id', [kind]);
+      if (!rows.length || !t.channel) continue;
+      const channel = await this.client.channels.fetch(t.channel);
+      const pages = digestPages(digestLines(kind, rows.map(r => JSON.parse(r.payload))));
+      for (const [i, page] of pages.entries()) {
+        await channel.send({ embeds: [new EmbedBuilder().setColor(t.color).setDescription(page)
+          .setTitle(pages.length > 1 ? `${t.title} (${i + 1}/${pages.length})` : t.title)] });
+      }
+      this.dbRun('DELETE FROM digest_queue WHERE kind = ? AND id <= ?', [kind, rows.at(-1).id]);
+      sentKinds.push(kind);
+    }
+    return sentKinds;
   }
 
   // ── Moderation Logs (Embeds – internal messages) ───────────────
@@ -1148,8 +1396,14 @@ class DiscordBot {
     }
   }
 
+  // Nachrichten aus internen Kategorien nie im Wortlaut ins Mod-Log kopieren.
+  _isPrivateChannel(channel) {
+    const ignored = this._parseJSON(this.getConfig('modlog_ignore_categories'), []);
+    return Array.isArray(ignored) && ignored.includes(channel?.parentId);
+  }
+
   async _onMessageDelete(message) {
-    if (message.partial || message.author?.bot) return;
+    if (message.partial || message.author?.bot || this._isPrivateChannel(message.channel)) return;
     if (this.getConfig('modlog_message_delete') === 'false') return;
 
     const channel = await this._modlogChannel();
@@ -1184,7 +1438,7 @@ class DiscordBot {
   }
 
   async _onMessageUpdate(oldMessage, newMessage) {
-    if (newMessage.partial || newMessage.author?.bot) return;
+    if (newMessage.partial || newMessage.author?.bot || this._isPrivateChannel(newMessage.channel)) return;
     if (this.getConfig('modlog_message_edit') === 'false') return;
     if (oldMessage.content === newMessage.content) return; // z. B. nur Embed-Render
 
@@ -1473,11 +1727,12 @@ class DiscordBot {
 
     const channel = await this.client.channels.fetch(channelId);
     if (!channel) throw new Error('Channel nicht gefunden');
+    const out = this._replacing(channel, 'rules_message_ids');
 
     const rulesData = this._parseJSON(this.getConfig('msg_rules'), null);
     const configColor = rulesData?.color || '#ff4444';
     const configTitle = rulesData?.title || '📜 Serverregeln';
-    const configFooter = rulesData?.footer || 'Reagiere mit ✅ um die Regeln zu akzeptieren und Zugang zum Server zu erhalten!';
+    const configFooter = rulesData?.footer || 'Klicke auf den Button, um die Regeln zu akzeptieren und den Server freizuschalten.';
 
     // Determine sections: use config sections, convert flat rules, or use defaults
     let sections;
@@ -1511,7 +1766,7 @@ class DiscordBot {
       )
     );
 
-    await channel.send({ components: [headerContainer], flags: CV2_FLAGS });
+    await out.send({ components: [headerContainer], flags: CV2_FLAGS });
 
     // ── Rules messages (2 sections per message to stay within 4000 char limit) ──
     const chunkSize = 2;
@@ -1531,7 +1786,7 @@ class DiscordBot {
         );
       });
 
-      await channel.send({ components: [container], flags: CV2_FLAGS });
+      await out.send({ components: [container], flags: CV2_FLAGS });
     }
 
     // ── Footer message with accept reaction ──
@@ -1544,11 +1799,9 @@ class DiscordBot {
       )
     );
 
-    const sent = await channel.send({ components: [footerContainer], flags: CV2_FLAGS });
-
-    // Add reaction for auto-role on the footer message
-    const reactionEmoji = this.getConfig('rules_reaction_emoji') || '✅';
-    await sent.react(reactionEmoji);
+    footerContainer.addActionRowComponents(this._rulesAcceptRow());
+    const sent = await out.send({ components: [footerContainer], flags: CV2_FLAGS });
+    await out.finish();
 
     this.setConfig('rules_message_id', sent.id);
     this.log('rules', channelId, sent.id, null, { rulesCount: sections.length });
@@ -1562,6 +1815,7 @@ class DiscordBot {
 
     const channel = await this.client.channels.fetch(channelId);
     if (!channel) throw new Error('Channel nicht gefunden');
+    const out = this._replacing(channel, 'products_message_ids');
 
     const products = this._parseJSON(this.getConfig('msg_products'), null);
     // Namenlose Einträge (angefangene Zeilen im Editor) überspringen.
@@ -1592,7 +1846,7 @@ class DiscordBot {
     const sentMessages = [];
 
     // Send header
-    const headerMsg = await channel.send({
+    const headerMsg = await out.send({
       components: [headerContainer],
       flags: CV2_FLAGS,
     });
@@ -1633,7 +1887,7 @@ class DiscordBot {
         );
       }
 
-      const sent = await channel.send({
+      const sent = await out.send({
         components: [productContainer],
         flags: CV2_FLAGS,
       });
@@ -1652,12 +1906,13 @@ class DiscordBot {
       )
     );
 
-    const ctaMsg = await channel.send({
+    const ctaMsg = await out.send({
       components: [ctaContainer],
       flags: CV2_FLAGS,
     });
     sentMessages.push(ctaMsg.id);
 
+    await out.finish();
     this.log('products', channelId, null, null, { count: sentMessages.length });
     return sentMessages;
   }
@@ -1701,7 +1956,9 @@ class DiscordBot {
     const isRepoLink = !!(link && p.repo_url && link === p.repo_url);
     // Privates Repo ohne eigene Adresse: der GitHub-Link wäre für Fremde eine 404.
     const usable = link && !(p.private && isRepoLink);
-    const updated = p.pushed_at ? this._relTime(p.pushed_at) : '';
+    // Discord rechnet „vor x Tagen“ selbst weiter.
+    const pushed = Date.parse(p.pushed_at);
+    const updated = Number.isNaN(pushed) ? '' : `<t:${Math.floor(pushed / 1000)}:R>`;
     const desc = String(p.description || '').trim();
     return {
       name: String(p.title || '').trim() || 'Ohne Titel',
@@ -1728,14 +1985,46 @@ class DiscordBot {
     };
   }
 
-  _relTime(iso) {
-    const d = Date.parse(iso); if (isNaN(d)) return '';
-    const s = Math.floor((Date.now() - d) / 1000);
-    if (s < 3600) return 'vor wenigen Minuten';
-    const h = Math.floor(s / 3600); if (h < 24) return `vor ${h} Std.`;
-    const dd = Math.floor(h / 24); if (dd < 30) return `vor ${dd} Tag${dd === 1 ? '' : 'en'}`;
-    const mo = Math.floor(dd / 30); if (mo < 12) return `vor ${mo} Monat${mo === 1 ? '' : 'en'}`;
-    return `vor ${Math.floor(mo / 12)} Jahr(en)`;
+  // Eine Nachricht: die LawNet-Familie gebündelt, alles andere einzeln.
+  _projectsContainer(projects) {
+    const text = (content) => new TextDisplayBuilder().setContent(content);
+    const container = new ContainerBuilder().setAccentColor(0x00ff88);
+    const add = (content, url, cta) => {
+      // Button nur, wenn es auch ein Ziel gibt — keine ausgegrauten Platzhalter.
+      if (!url) return container.addTextDisplayComponents(text(content));
+      return container.addSectionComponents(new SectionBuilder()
+        .addTextDisplayComponents(text(content))
+        .setButtonAccessory(new ButtonBuilder().setLabel(cta || 'Ansehen').setURL(url).setStyle(ButtonStyle.Link)));
+    };
+    const line = (p) => {
+      const s = PROJECT_STATUS[p.status] || PROJECT_STATUS.in_progress;
+      return `**${p.name}**  ${s.dot} ${s.label}` +
+        (p.desc ? `\n${p.desc.length > 160 ? `${p.desc.slice(0, 157)}…` : p.desc}` : '') +
+        (p.meta.length ? `\n-# ${p.meta.join('  ·  ')}` : '');
+    };
+    const divider = () => container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+
+    container.addTextDisplayComponents(text('## 🚀 Projekte\n-# Woran ich arbeite — vom verkauften Produkt bis zum Feierabend-Projekt.'));
+    divider();
+
+    const family = projects.filter(p => /Net$/.test(p.name));
+    const lawnet = family.find(p => p.name === 'LawNet');
+    if (lawnet) {
+      const modules = family.filter(p => p !== lawnet)
+        .map(p => (p.url ? `[${p.name}](${p.url})` : p.name)).join('  ·  ');
+      add(line(lawnet), 'https://lawnet.sale', 'Zum Shop');
+      if (modules) container.addTextDisplayComponents(text(`Module der LawNet-Familie: ${modules}`));
+      divider();
+    }
+
+    const singles = projects.filter(p => !(lawnet && family.includes(p))).slice(0, MAX_SINGLE_PROJECTS);
+    singles.forEach((p, i) => {
+      add(line(p), p.url, p.cta);
+      if (i < singles.length - 1) container.addSeparatorComponents(new SeparatorBuilder().setDivider(false));
+    });
+    divider();
+    container.addTextDisplayComponents(text('-# Interesse an einer Zusammenarbeit? Öffne ein Ticket im Support-Kanal.'));
+    return container;
   }
 
   async sendActiveProjectsEmbed(channelId) {
@@ -1743,14 +2032,6 @@ class DiscordBot {
 
     const channel = await this.client.channels.fetch(channelId);
     if (!channel) throw new Error('Channel nicht gefunden');
-
-    // Vorherige Projekt-Nachricht(en) löschen -> immer genau eine saubere Nachricht
-    const prev = this._parseJSON(this.getConfig('projects_message_ids'), []);
-    if (Array.isArray(prev)) {
-      for (const id of prev) {
-        try { const m = await channel.messages.fetch(id); await m.delete(); } catch { /* schon weg */ }
-      }
-    }
 
     // Projekte kommen aus dem Portfolio-Admin. Antwortet das Portfolio nicht,
     // greift die Notfallliste, damit im Kanal nie eine leere Nachricht landet.
@@ -1760,68 +2041,31 @@ class DiscordBot {
       ? live.slice(0, MAX_PROJECTS).map(p => this._mapPortfolioProject(p))
       : CURATED_PROJECTS.map(p => this._mapCuratedProject(p));
 
-    // Blockweise posten: jede Nachricht bleibt unter Discords Komponenten-Limit.
-    // Jedes Projekt mit Ziel ist eine Section mit Button rechts.
-    const ids = [];
-    for (let start = 0; start < projects.length; start += PROJECTS_PER_MESSAGE) {
-      const chunk = projects.slice(start, start + PROJECTS_PER_MESSAGE);
-      const isLast = start + PROJECTS_PER_MESSAGE >= projects.length;
-      const container = new ContainerBuilder().setAccentColor(0x00ff88);
-      if (start === 0) {
-        container.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(
-            '## 🚀 Projekte\n' +
-            '-# Woran ich arbeite — vom verkauften Produkt bis zum Feierabend-Projekt.'
-          )
-        );
-        container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-      }
-      chunk.forEach((p, i) => {
-        const s = PROJECT_STATUS[p.status] || PROJECT_STATUS.in_progress;
-
-        const text = new TextDisplayBuilder().setContent(
-          `**${p.name}**  ${s.dot} ${s.label}` +
-          (p.desc ? `\n${p.desc}` : '') +
-          (p.meta.length ? `\n-# ${p.meta.join('  ·  ')}` : '')
-        );
-
-        // Button nur, wenn es auch ein Ziel gibt — keine ausgegrauten Platzhalter.
-        if (p.url) {
-          container.addSectionComponents(
-            new SectionBuilder()
-              .addTextDisplayComponents(text)
-              .setButtonAccessory(
-                new ButtonBuilder().setLabel(p.cta || 'Ansehen').setURL(p.url).setStyle(ButtonStyle.Link)
-              )
-          );
-        } else {
-          container.addTextDisplayComponents(text);
-        }
-
-        // Luft zwischen den Einträgen, aber nur zwischen ihnen.
-        if (i < chunk.length - 1) {
-          container.addSeparatorComponents(new SeparatorBuilder().setDivider(false));
-        }
-      });
-
-      if (isLast) {
-        container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
-        container.addTextDisplayComponents(
-          new TextDisplayBuilder().setContent('-# Interesse an einer Zusammenarbeit? Öffne ein Ticket im Support-Kanal.')
-        );
-      }
-
-      const sent = await channel.send({ components: [container], flags: CV2_FLAGS });
-      ids.push(sent.id);
-      // Sofort merken, damit auch nach einem Abbruch nichts doppelt stehen bleibt.
-      this.setConfig('projects_message_ids', JSON.stringify(ids));
-    }
-
-    this.log('projects', channelId, ids[0], null, {
+    const container = this._projectsContainer(projects);
+    const out = this._replacing(channel, 'projects_message_ids');
+    const sent = await out.send({ components: [container], flags: CV2_FLAGS });
+    await out.finish();
+    this.setConfig('projects_signature', JSON.stringify(container.toJSON()));
+    this.log('projects', channelId, sent.id, null, {
       count: projects.length,
       source: fromPortfolio ? 'portfolio' : 'fallback',
     });
-    return ids;
+    return [sent.id];
+  }
+
+  // Bestehende Nachricht still nachziehen, sobald sich im Portfolio etwas ändert.
+  async _refreshProjectsMessage() {
+    const channelId = this.getConfig('channel_projects');
+    const [id] = this._parseJSON(this.getConfig('projects_message_ids'), []);
+    if (!this.isConnected || !channelId || !id) return;
+    const live = await this.fetchPortfolioProjects();
+    if (!live.length) return; // nie mit der Notfallliste überschreiben
+    const container = this._projectsContainer(live.slice(0, MAX_PROJECTS).map(p => this._mapPortfolioProject(p)));
+    const signature = JSON.stringify(container.toJSON());
+    if (signature === this.getConfig('projects_signature')) return;
+    const channel = await this.client.channels.fetch(channelId);
+    await (await channel.messages.fetch(id)).edit({ components: [container], flags: CV2_FLAGS });
+    this.setConfig('projects_signature', signature);
   }
 
   // ── Social Links (Components V2) ──────────────────────────────
@@ -1912,6 +2156,7 @@ class DiscordBot {
 
     const channel = await this.client.channels.fetch(channelId);
     if (!channel) throw new Error('Channel nicht gefunden');
+    const out = this._replacing(channel, 'ticket_panel_message_ids');
 
     // Kategorien ohne Namen fliegen raus — sie würden im Panel als leerer
     // Button landen und Discord lehnt ihn ab.
@@ -1988,11 +2233,12 @@ class DiscordBot {
       infoContainer.addActionRowComponents(row);
     }
 
-    const sent = await channel.send({
+    const sent = await out.send({
       components: [infoContainer],
       flags: CV2_FLAGS,
     });
 
+    await out.finish();
     this.log('ticket_panel', channelId, sent.id, null, { categories: categories.length });
     return sent.id;
   }
@@ -2016,6 +2262,18 @@ class DiscordBot {
       if (!channel) return;
 
       let embed;
+
+      // Pushes landen im Tagesbericht; Releases, Issues und PRs kommen sofort.
+      if (event === 'push' && this.getConfig('digest_github') === 'true') {
+        if (payload.commits?.length) {
+          this._queueDigest('github', {
+            repo: repoFull,
+            compare: payload.compare || null,
+            commits: payload.commits.map(c => c.message.split('\n')[0]),
+          });
+        }
+        return;
+      }
 
       if (event === 'push') {
         const commits = payload.commits || [];

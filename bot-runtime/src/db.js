@@ -39,6 +39,13 @@ function initDb() {
     );
 
     CREATE INDEX IF NOT EXISTS idx_discord_logs_type_time ON discord_logs(type, created_at);
+
+    CREATE TABLE IF NOT EXISTS digest_queue (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
   `);
 
   return db;
