@@ -7,7 +7,7 @@ const { Client, GatewayIntentBits, EmbedBuilder, ActionRowBuilder,
   ButtonBuilder, ButtonStyle, PermissionsBitField,
   ChannelType, Events, Partials, MessageFlags,
   ContainerBuilder, TextDisplayBuilder, SeparatorBuilder,
-  SectionBuilder, ThumbnailBuilder, AuditLogEvent } = require('discord.js');
+  SectionBuilder, ThumbnailBuilder, AuditLogEvent, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const crypto = require('crypto');
 
 // ── Components V2 Flag ──────────────────────────────────────────
@@ -113,25 +113,39 @@ const PROJECT_EMOJI = {
 const DIGEST_STATUS = /^✅ .*(backup|sicherung|image-update)/i;
 
 function digestLines(kind, items) {
-  if (kind === 'github') {
-    const repos = new Map();
-    for (const p of items) {
-      const r = repos.get(p.repo) || { commits: [], compare: null };
-      r.commits.push(...p.commits);
-      r.compare = p.compare || r.compare;
-      repos.set(p.repo, r);
-    }
-    return [...repos].map(([repo, r]) => [
-      `**${repo}** — ${r.commits.length} Commit${r.commits.length === 1 ? '' : 's'}`,
-      ...r.commits.slice(-5).map(c => `• ${c.slice(0, 120)}`),
-      ...(r.commits.length > 5 ? [`-# +${r.commits.length - 5} weitere${r.compare ? ` · [letzter Vergleich](${r.compare})` : ''}`] : []),
-    ].join('\n'));
-  }
   return items.map(p => {
     const title = String(p.title || 'Ohne Titel').replace(/[\[\]]/g, '').slice(0, 110);
     const text = p.url ? `[${title}](${p.url})` : title;
     return kind === 'status' ? `- ${text.replace(/^✅ /, '')} · <t:${Math.floor(p.at / 1000)}:t>` : `- ${text}`;
   });
+}
+
+// Sicherungen, die jede Nacht eine Erfolgsmeldung liefern müssen.
+const DIGEST_EXPECTED = 'VM-Sicherung,Ares-Backup,Offsite-Backup,Hermes-Backup';
+const SIZE = /\d+(?:[.,]\d+)?\s?(?:[KMGT]i?B)\b/g;
+
+// Tagesbericht der Sicherungen: eine Zeile, wenn alles da ist; Details nur bei Lücken.
+function statusDigest(items, expected) {
+  const uhr = (p) => `<t:${Math.floor(p.at / 1000)}:t>`;
+  const name = (p) => String(p.title || '').replace(/^✅ /, '');
+  const found = [], missing = [];
+  for (const want of expected) {
+    const hit = items.filter(p => name(p).includes(want)).at(-1);
+    if (!hit) { missing.push(want); continue; }
+    const sizes = String(hit.text || '').match(SIZE) || [];
+    found.push(`${want.replace(/-(Backup|Sicherung)$/, '')} ${[sizes.join(' + '), uhr(hit)].filter(Boolean).join(' ')}`);
+  }
+  const updates = items.filter(p => /image-update/i.test(name(p)))
+    .map(p => String(p.text || '').replace(/^Aktualisiert: /, '')).filter(Boolean);
+  const lines = [];
+  if (missing.length) lines.push(...missing.map(m => `❌ **${m}**: keine Erfolgsmeldung`), '');
+  if (found.length) lines.push(`${missing.length ? 'Ok: ' : ''}${found.join(' · ')}`);
+  if (updates.length) lines.push(`-# Updates: ${updates.join(', ').slice(0, 600)}`);
+  return {
+    ok: !missing.length,
+    title: missing.length ? '🚨 Sicherungen unvollständig' : '✅ Alles gesichert',
+    description: lines.join('\n').slice(0, 4000),
+  };
 }
 
 // Zeilen auf Embeds verteilen (Beschreibung höchstens 4096 Zeichen).
@@ -804,6 +818,13 @@ class DiscordBot {
       return;
     }
 
+    if (interaction.isModalSubmit?.() && interaction.customId.startsWith('ticket_modal_')) {
+      const fields = [['Umfang', 'scope'], ['Budget', 'budget'], ['Wunschtermin', 'date']]
+        .map(([label, id]) => [label, interaction.fields.getTextInputValue(id).trim()]);
+      await this._handleTicketCreate(interaction, interaction.customId.replace('ticket_modal_', ''), fields);
+      return;
+    }
+
     if (!interaction.isButton()) return;
 
     if (interaction.customId === 'rules_accept') {
@@ -812,13 +833,25 @@ class DiscordBot {
       await this._handleTicketRating(interaction);
     } else if (interaction.customId.startsWith('ticket_create_')) {
       const category = interaction.customId.replace('ticket_create_', '');
-      await this._handleTicketCreate(interaction, category);
+      if (/projekt/i.test(category)) await interaction.showModal(this._projectModal(category));
+      else await this._handleTicketCreate(interaction, category);
     } else if (interaction.customId === 'ticket_close') {
       await this._handleTicketClose(interaction);
     }
   }
 
-  async _handleTicketCreate(interaction, category) {
+  _projectModal(category) {
+    const field = (id, label, placeholder, style, required, max) => new ActionRowBuilder().addComponents(
+      new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder)
+        .setStyle(style).setRequired(required).setMaxLength(max));
+    return new ModalBuilder().setCustomId(`ticket_modal_${category}`.slice(0, 100)).setTitle('Projektanfrage').addComponents(
+      field('scope', 'Umfang', 'Was soll gebaut werden?', TextInputStyle.Paragraph, true, 1500),
+      field('budget', 'Budget', 'z. B. 500 € oder noch offen', TextInputStyle.Short, true, 100),
+      field('date', 'Wunschtermin', 'z. B. bis März oder flexibel', TextInputStyle.Short, false, 100),
+    );
+  }
+
+  async _handleTicketCreate(interaction, category, fields = null) {
     const guild = interaction.guild;
     const ticketCategoryId = this.getConfig('channel_tickets');
     const supportRoleId = this.getConfig('role_support');
@@ -869,6 +902,12 @@ class DiscordBot {
         `## 🎫 ${category}\n-# 👤 Ticket von <@${interaction.user.id}>`
       ));
       ticketContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+      if (fields) {
+        ticketContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+          fields.map(([label, value]) => `**${label}**\n${value || 'keine Angabe'}`).join('\n\n')
+        ));
+        ticketContainer.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
+      }
       ticketContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(`📝 ${welcomeMsg}`));
       ticketContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent('-# ⏱️ Antwort in der Regel innerhalb von 24 Stunden'));
       ticketContainer.addActionRowComponents(new ActionRowBuilder().addComponents(
@@ -1084,6 +1123,7 @@ class DiscordBot {
     try {
       this._queueDigest(kind, {
         title: title || message.content.split('\n')[0],
+        text: embed?.description?.slice(0, 600) || null,
         url: embed?.url || message.content.match(/https?:\/\/\S+/)?.[0] || null,
         at: message.createdTimestamp,
       });
@@ -1103,11 +1143,10 @@ class DiscordBot {
   async sendDigests() {
     if (!this.client || !this.isConnected) throw new Error('Bot nicht verbunden');
     const targets = {
-      github: { channel: this.getConfig('channel_github'), title: '👑 GitHub · Tagesbericht', color: BRAND },
-      status: { channel: this.getConfig('digest_status_channel'), title: '✅ Sicherungen und Updates · Tagesbericht', color: BRAND },
       etsy: { channel: this.getConfig('digest_etsy_channel'), title: '🛒 Etsy-Recherche · Tagesbericht', color: BRAND },
     };
     const sentKinds = [];
+    if (await this._sendStatusDigest()) sentKinds.push('status');
     for (const [kind, t] of Object.entries(targets)) {
       const rows = this.dbAll('SELECT id, payload FROM digest_queue WHERE kind = ? ORDER BY id', [kind]);
       if (!rows.length || !t.channel) continue;
@@ -1121,6 +1160,24 @@ class DiscordBot {
       sentKinds.push(kind);
     }
     return sentKinds;
+  }
+
+  // Kommt auch ohne einzige Meldung: gerade dann fehlt etwas.
+  async _sendStatusDigest() {
+    const channelId = this.getConfig('digest_status_channel');
+    if (!channelId) return false;
+    const expected = (this.getConfig('digest_expected') || DIGEST_EXPECTED).split(',').map(s => s.trim()).filter(Boolean);
+    const rows = this.dbAll("SELECT id, payload FROM digest_queue WHERE kind = 'status' ORDER BY id");
+    const report = statusDigest(rows.map(r => JSON.parse(r.payload)), expected);
+    const alarmId = this.getConfig('digest_alarm_channel');
+    const channel = await this.client.channels.fetch(!report.ok && alarmId ? alarmId : channelId);
+    const ping = !report.ok && this.getConfig('digest_alarm_ping');
+    await channel.send({
+      ...(ping ? { content: `<@${ping}>`, allowedMentions: { users: [ping] } } : {}),
+      embeds: [new EmbedBuilder().setColor(report.ok ? 0x22c55e : 0xef4444).setTitle(report.title).setDescription(report.description || null)],
+    });
+    if (rows.length) this.dbRun("DELETE FROM digest_queue WHERE kind = 'status' AND id <= ?", [rows.at(-1).id]);
+    return true;
   }
 
   // ── Moderation Logs (Embeds – internal messages) ───────────────
@@ -2001,18 +2058,6 @@ class DiscordBot {
       if (!channel) return;
 
       let embed;
-
-      // Pushes landen im Tagesbericht; Releases, Issues und PRs kommen sofort.
-      if (event === 'push' && this.getConfig('digest_github') === 'true') {
-        if (payload.commits?.length) {
-          this._queueDigest('github', {
-            repo: repoFull,
-            compare: payload.compare || null,
-            commits: payload.commits.map(c => c.message.split('\n')[0]),
-          });
-        }
-        return;
-      }
 
       if (event === 'push') {
         const commits = payload.commits || [];

@@ -88,6 +88,14 @@ const PUSH_STANDARD_EVENTS = [
   'service_offline', 'backup_failed', 'disk_forecast', 'ram_trend',
 ];
 
+// Probleme gehen in den Alarmkanal (mit Ping), alles andere bleibt im Statuskanal.
+export function alarmZiel(payload) {
+  if (!['critical', 'warning'].includes(severityFromColor(payload.color))) return null;
+  const lese = (key) => getDb().prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value || null;
+  const url = lese('discord_alarm_webhook');
+  return url ? { url, ping: lese('discord_alarm_ping') } : null;
+}
+
 // Send webhook notification.
 // payload: { event, title, message, color, fields?: [{name,value,inline}], footer?, record? (default true), sofort? }
 // Ohne `sofort` entscheidet die Zustellart des Ereignisses (siehe zustellung.js).
@@ -133,10 +141,11 @@ export async function sendWebhook(channel, payload) {
     }
 
     if (!bis && channel.type !== 'webpush') {
-      const antwort = await fetch(channel.webhook_url, {
+      const alarm = channel.type === 'discord' ? alarmZiel(payload) : null;
+      const antwort = await fetch(alarm?.url || channel.webhook_url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify(alarm?.ping ? { ...body, content: `<@${alarm.ping}>`, allowed_mentions: { users: [alarm.ping] } } : body),
         signal: AbortSignal.timeout(SENDE_ZEITLIMIT_MS),
       });
       // Eine abgelehnte Meldung (429, 404, …) darf nicht als gesendet im Verlauf

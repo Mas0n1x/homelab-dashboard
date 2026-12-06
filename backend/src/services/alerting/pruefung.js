@@ -320,18 +320,15 @@ export async function checkAlerts(data) {
 
     // Container wieder gestartet
     if (events.includes('container_restart') && data.restartedContainers?.length > 0) {
-      for (const c of data.restartedContainers) {
-        await sendWebhook(channel, {
-          event: 'container_restart',
-          title: '🟢 Container wieder aktiv',
-          message: `Container **${c.name}** läuft wieder.`,
-          color: 0x00ff88,
-          fields: [
-            { name: 'Status', value: fmtContainerState(c.state || 'running'), inline: true },
-            ...(data.serverName ? [{ name: '🖥️ Server', value: data.serverName, inline: true }] : []),
-          ],
-        });
-      }
+      // Eine Entwarnung je Server und Lauf, egal wie viele Container zurück sind.
+      const namen = data.restartedContainers.map(c => `**${c.name}**`);
+      await sendWebhook(channel, {
+        event: 'container_restart',
+        title: namen.length === 1 ? '🟢 Container wieder aktiv' : `🟢 ${namen.length} Container wieder aktiv`,
+        message: `${namen.join(', ')} ${namen.length === 1 ? 'läuft' : 'laufen'} wieder.`,
+        color: 0x00ff88,
+        fields: data.serverName ? [{ name: '🖥️ Server', value: data.serverName, inline: true }] : [],
+      });
     }
 
     // New portfolio request
