@@ -3,6 +3,9 @@
  * Copyright (c) 2024-2026 DEV Mas0n1x.
  * Licensed under the MIT License.
  */
+import http from 'node:http';
+import https from 'node:https';
+
 const DEFAULT_URL = process.env.GLANCES_URL || 'http://localhost:61208';
 
 // Zeitbudget je Einzelabruf. Zwei Versuche plus Pause bleiben zusammen unter
@@ -48,17 +51,105 @@ function beschreibe(fehler) {
   return `${fehler?.message || fehler}${code ? ` (${code})` : ''}`;
 }
 
+// Glances 5 hat die REST-API auf /api/5 angehoben und lehnt /api/4 mit 404 ab;
+// ältere Hosts kennen nur /api/4. Statt die Version fest zu verdrahten, probiert
+// der Client beide und merkt sich pro Server, welche antwortet.
+const API_VERSIONEN = ['5', '4'];
+const bekannteVersion = new Map(); // origin -> '5' | '4'
+
+/**
+ * Glances 5 filtert den Host-Header (DNS-Rebinding-Schutz): Ein an 127.0.0.1
+ * gebundener Server antwortet nur auf localhost/127.0.0.1/[::1]. Die Fernhosts
+ * hängen am SSH-Tunnel (z. B. 172.20.0.1:61211) — der Host-Header mit dieser
+ * Adresse wurde mit „400 Invalid host header" abgewiesen und der Server galt als
+ * offline. Bei reinen IP-Zielen ohne TLS wird deshalb `localhost` gesendet;
+ * Hostnamen/HTTPS (Reverse-Proxy, Cloudflare) brauchen ihren echten Host.
+ */
+function hostHeaderFuer(u) {
+  const istIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname);
+  return u.protocol === 'http:' && istIp ? { Host: 'localhost' } : {};
+}
+
+/**
+ * Glances 5 verpackt Listen-Plugins (fs, network, sensors, processlist, diskio …)
+ * in `{ data: [...] }` statt sie direkt als Array zu liefern. Alle Auswertungen
+ * hier erwarten das Array — ohne Entpacken blieben Platten, Netzwerk und
+ * Temperaturen leer, obwohl der Server erreichbar war.
+ */
+export function entpackeGlances(json) {
+  if (json && !Array.isArray(json) && Array.isArray(json.data)) return json.data;
+  return json;
+}
+
+/** Uptime im alten Glances-4-Format („12 days, 10:25:04"); v5 liefert `{ seconds }`. */
+export function formatiereUptime(uptime) {
+  const sek = typeof uptime === 'number' ? uptime : uptime?.seconds;
+  if (!Number.isFinite(sek)) return uptime ?? 'N/A';
+  const t = Math.floor(sek / 86400);
+  const h = Math.floor((sek % 86400) / 3600);
+  const m = Math.floor((sek % 3600) / 60);
+  const s = Math.floor(sek % 60);
+  const zeit = `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return t > 0 ? `${t} day${t === 1 ? '' : 's'}, ${zeit}` : zeit;
+}
+
+// Ein HTTP-Aufruf über node:http(s). `fetch` (undici) darf den Host-Header nicht
+// überschreiben — genau den braucht der Tunnel-Zugang aber.
+function httpAufruf(ziel, kopf, signal) {
+  return new Promise((resolve, reject) => {
+    const modul = ziel.protocol === 'https:' ? https : http;
+    const anfrage = modul.request(ziel, { method: 'GET', headers: kopf, signal }, (res) => {
+      const stuecke = [];
+      res.on('data', c => stuecke.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(stuecke).toString('utf8');
+        resolve({
+          status: res.statusCode,
+          ok: res.statusCode >= 200 && res.statusCode < 300,
+          async json() { return entpackeGlances(JSON.parse(text)); },
+        });
+      });
+      res.on('error', reject);
+    });
+    anfrage.on('error', reject);
+    anfrage.end();
+  });
+}
+
+/**
+ * Einzelne Glances-Anfrage mit Versions-Aushandlung. `endpoint` darf `/api/4/…`
+ * oder `/api/5/…` heißen; maßgeblich ist, was der Server tatsächlich spricht.
+ * Gibt eine Response-ähnliche Hülle zurück (`ok`, `status`, `json()`); `json()`
+ * liefert Listen bereits entpackt.
+ */
+export async function glancesAnfrage(baseUrl, endpoint, { signal, headers = {} } = {}) {
+  const u = new URL(baseUrl);
+  const auth = {};
+  if (u.username || u.password) {
+    auth.Authorization = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');
+  }
+  const origin = u.origin;
+  const pfad = endpoint.replace(/^\/api\/\d+\//, '/');
+  const kopf = { Accept: 'application/json', ...hostHeaderFuer(u), ...auth, ...headers };
+
+  const bekannt = bekannteVersion.get(origin);
+  const reihenfolge = bekannt ? [bekannt, ...API_VERSIONEN.filter(v => v !== bekannt)] : API_VERSIONEN;
+  let antwort;
+  for (const v of reihenfolge) {
+    antwort = await httpAufruf(new URL(`${origin}/api/${v}${pfad}`), kopf, signal);
+    // 404 = diese API-Version gibt es dort nicht (oder das Plugin) → nächste probieren.
+    if (antwort.status !== 404) {
+      if (antwort.ok) bekannteVersion.set(origin, v);
+      return antwort;
+    }
+  }
+  return antwort;
+}
+
 export function createGlancesClient(baseUrl) {
   const rawUrl = baseUrl || DEFAULT_URL;
   let url = rawUrl;
-  let authHeader = null;
-  try {
-    const u = new URL(rawUrl);
-    if (u.username || u.password) {
-      authHeader = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');
-      url = u.origin;
-    }
-  } catch (e) {}
+  try { url = new URL(rawUrl).origin; } catch (e) {}
 
   // Anzeigename ohne Zugangsdaten — Fehlermeldungen dürfen kein Passwort tragen.
   const anzeigeUrl = url.replace(/\/\/[^@/]*@/, '//');
@@ -69,10 +160,7 @@ export function createGlancesClient(baseUrl) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ANFRAGE_TIMEOUT_MS);
     try {
-      const response = await fetch(`${url}${endpoint}`, {
-        signal: controller.signal,
-        ...(authHeader ? { headers: { Authorization: authHeader } } : {}),
-      });
+      const response = await glancesAnfrage(rawUrl, endpoint, { signal: controller.signal });
       if (!response.ok) {
         throw new Error(`Glances API error: ${response.status}`);
       }
@@ -195,10 +283,10 @@ export function createGlancesClient(baseUrl) {
           })(),
           network: Array.isArray(network) ? network.filter(n => n.interface_name !== 'lo').map(n => ({
             interface: n.interface_name,
-            rxBytes: n.bytes_recv || 0,
-            txBytes: n.bytes_sent || 0,
-            rxRate: n.bytes_recv_rate_per_sec || n.bytes_recv_rate || 0,
-            txRate: n.bytes_sent_rate_per_sec || n.bytes_sent_rate || 0
+            rxBytes: n.bytes_recv_cumul ?? n.bytes_recv ?? 0,
+            txBytes: n.bytes_sent_cumul ?? n.bytes_sent ?? 0,
+            rxRate: n.bytes_recv_rate_per_sec || n.bytes_recv_rate || (n.bytes_recv_cumul != null ? n.bytes_recv : 0) || 0,
+            txRate: n.bytes_sent_rate_per_sec || n.bytes_sent_rate || (n.bytes_sent_cumul != null ? n.bytes_sent : 0) || 0
           })) : [],
           // Unplausible Werte (Sentinel/defekter Sensor, z. B. 126 °C bei Kernen um 40 °C) ausblenden,
           // sonst verfälschen sie Maximum, Alarm und Anzeige
@@ -206,7 +294,7 @@ export function createGlancesClient(baseUrl) {
             label: s.label,
             value: s.value
           })) : [],
-          uptime: uptime || 'N/A'
+          uptime: formatiereUptime(uptime) || 'N/A'
         };
       }
     },

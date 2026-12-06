@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  */
 import serverManager from './serverManager.js';
+import { glancesAnfrage } from './glances.js';
 
 /**
  * Get process list from Glances API for a specific server
@@ -32,7 +33,7 @@ export async function getProcessList(serverId) {
         username: p.username || 'unknown',
         cpuPercent: p.cpu_percent || 0,
         memPercent: p.memory_percent || 0,
-        memRss: p.memory_info?.[0] || 0, // RSS in bytes
+        memRss: p.memory_info?.rss ?? p.memory_info?.[0] ?? 0, // RSS in bytes
         status: p.status || 'unknown',
         numThreads: p.num_threads || 0,
         cmdline: Array.isArray(p.cmdline) ? p.cmdline.join(' ') : (p.cmdline || p.name),
@@ -68,10 +69,10 @@ export async function getNetworkConfig(serverId) {
         name: n.interface_name,
         isUp: n.is_up !== false,
         speed: n.speed || 0,
-        rxBytes: n.bytes_recv || n.cumulative_rx || 0,
-        txBytes: n.bytes_sent || n.cumulative_tx || 0,
-        rxRate: n.bytes_recv_rate_per_sec || n.bytes_recv_rate || 0,
-        txRate: n.bytes_sent_rate_per_sec || n.bytes_sent_rate || 0,
+        rxBytes: n.bytes_recv_cumul ?? n.bytes_recv ?? n.cumulative_rx ?? 0,
+        txBytes: n.bytes_sent_cumul ?? n.bytes_sent ?? n.cumulative_tx ?? 0,
+        rxRate: n.bytes_recv_rate_per_sec || n.bytes_recv_rate || (n.bytes_recv_cumul != null ? n.bytes_recv : 0) || 0,
+        txRate: n.bytes_sent_rate_per_sec || n.bytes_sent_rate || (n.bytes_sent_cumul != null ? n.bytes_sent : 0) || 0,
       }));
 
     return {
@@ -113,10 +114,10 @@ export async function getDiskHealth(serverId) {
 
     const io = (Array.isArray(diskio) ? diskio : []).map(d => ({
       name: d.disk_name,
-      readBytes: d.read_bytes || 0,
-      writeBytes: d.write_bytes || 0,
-      readRate: d.read_bytes_rate_per_sec || d.read_bytes_rate || 0,
-      writeRate: d.write_bytes_rate_per_sec || d.write_bytes_rate || 0,
+      readBytes: d.read_bytes_cumul ?? d.read_bytes ?? 0,
+      writeBytes: d.write_bytes_cumul ?? d.write_bytes ?? 0,
+      readRate: d.read_bytes_rate_per_sec || d.read_bytes_rate || (d.read_bytes_cumul != null ? d.read_bytes : 0) || 0,
+      writeRate: d.write_bytes_rate_per_sec || d.write_bytes_rate || (d.write_bytes_cumul != null ? d.write_bytes : 0) || 0,
     }));
 
     return { disks, io };
@@ -226,14 +227,7 @@ export async function getUpdateStatus(serverId) {
 // fetch() lehnt URLs mit Zugangsdaten ab: Benutzer und Passwort deshalb als
 // Header mitschicken. Sonst landet das Passwort auch in Fehlermeldung und Log.
 function glancesFetch(baseUrl, endpoint) {
-  const u = new URL(baseUrl);
-  const headers = {};
-  let url = baseUrl;
-  if (u.username || u.password) {
-    headers.Authorization = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');
-    url = u.origin;
-  }
-  return fetch(`${url}${endpoint}`, { headers, signal: AbortSignal.timeout(8000) });
+  return glancesAnfrage(baseUrl, endpoint, { signal: AbortSignal.timeout(8000) });
 }
 
 // Helper to get glances base URL for a server
