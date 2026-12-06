@@ -98,7 +98,7 @@ router.post('/:id/deploy', async (req, res) => {
     await container.start();
     res.json({ id: container.id, name: containerName });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status([409, 404].includes(error.statusCode) ? error.statusCode : 500).json({ error: error.message });
   }
 });
 
