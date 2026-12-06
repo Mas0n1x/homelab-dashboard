@@ -224,6 +224,26 @@ async function pruefeServer(server) {
 }
 
 /**
+ * Ein einzelner Server im Format der „Image Updates"-Karte. Vergleicht nur
+ * Digests mit der Registry — zieht (anders als die frühere Prüfung über
+ * `docker pull`) nichts herunter und verändert keine lokalen Images.
+ */
+export async function checkServerImageUpdates(serverId) {
+  const server = serverManager.getAllServers().find(s => s.id === serverId);
+  if (!server) throw new Error(`Unbekannter Server: ${serverId}`);
+  const r = await pruefeServer(server);
+  if (r.skipped) throw new Error(r.skipped);
+  return r.containers.filter(c => c.hasUpdate).map(c => ({
+    containerId: c.containerId,
+    containerName: c.containerName,
+    image: c.image,
+    currentId: c.localDigest,
+    latestId: c.remoteDigest,
+    hasUpdate: true,
+  }));
+}
+
+/**
  * Vollständiger Durchlauf über die ganze Flotte.
  *
  * Die Server laufen parallel, die Registry-Abfragen teilen sich den Cache —

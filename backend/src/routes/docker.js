@@ -9,7 +9,7 @@ import { vorschau, aufraeumen } from '../services/cleanup.js';
 import { getAufraeumPlan, setAufraeumPlan } from '../services/autoCleanup.js';
 import serverManager from '../services/serverManager.js';
 import { logAudit } from '../services/audit.js';
-import { checkFleetImageUpdates, getLastImageUpdateRun } from '../services/imageUpdates.js';
+import { checkFleetImageUpdates, checkServerImageUpdates, getLastImageUpdateRun } from '../services/imageUpdates.js';
 
 const router = Router();
 
@@ -394,7 +394,7 @@ router.post('/updates/refresh', async (req, res) => {
 
 router.get('/updates/check', async (req, res) => {
   try {
-    const updates = await dockerService.checkImageUpdates(dockerFor(req));
+    const updates = await checkServerImageUpdates(req.query.serverId || 'local');
     res.json(updates);
   } catch (error) {
     fail(res, error, error.message);

@@ -124,6 +124,9 @@ function httpAufruf(ziel, kopf, signal) {
  */
 export async function glancesAnfrage(baseUrl, endpoint, { signal, headers = {} } = {}) {
   const u = new URL(baseUrl);
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+    throw new Error('Für diesen Server gibt es keinen Glances-Zugang (Proxmox-Gast) — diese Ansicht ist dort nicht verfügbar');
+  }
   const auth = {};
   if (u.username || u.password) {
     auth.Authorization = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');

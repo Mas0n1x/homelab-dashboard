@@ -562,51 +562,6 @@ export async function saveComposeFile(projectName, content, serverId = 'local') 
 
 // ==================== IMAGE UPDATE CHECK ====================
 
-export async function checkImageUpdates(dockerInstance) {
-  const docker = getDockerInstance(dockerInstance);
-  try {
-    const containers = await docker.listContainers({ all: true });
-    const updates = [];
-
-    for (const c of containers) {
-      const image = c.Image;
-      if (!image || image.startsWith('sha256:')) continue;
-
-      try {
-        const [repo, tag = 'latest'] = image.includes(':') ? image.split(':') : [image, 'latest'];
-        const pullStream = await docker.pull(`${repo}:${tag}`);
-        await new Promise((resolve, reject) => {
-          docker.modem.followProgress(pullStream, (err, output) => {
-            if (err) reject(err);
-            else resolve(output);
-          });
-        });
-
-        const currentInspect = await docker.getImage(c.ImageID).inspect();
-        const latestInspect = await docker.getImage(`${repo}:${tag}`).inspect();
-
-        if (currentInspect.Id !== latestInspect.Id) {
-          updates.push({
-            containerId: c.Id,
-            containerName: c.Names[0]?.replace(/^\//, ''),
-            image,
-            currentId: currentInspect.Id.substring(0, 12),
-            latestId: latestInspect.Id.substring(0, 12),
-            hasUpdate: true,
-          });
-        }
-      } catch {
-        // Skip images that can't be pulled
-      }
-    }
-
-    return updates;
-  } catch (error) {
-    console.error('Error checking image updates:', error.message);
-    throw error;
-  }
-}
-
 // Baut aus dem Inspect des alten Containers die Angaben für den neuen.
 function neuanlageAngaben(inspect) {
   const kurzId = inspect.Id.substring(0, 12);
