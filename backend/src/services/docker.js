@@ -152,18 +152,36 @@ export async function updateRestartPolicy(containerId, policy, dockerInstance) {
   }
 }
 
+/**
+ * Entfernt die Docker-Stream-Header (1 Byte Kanal, 3 Byte Null, 4 Byte Länge)
+ * aus einem vollständigen Log-Puffer. Ohne das stehen Steuerzeichen vor jeder Zeile.
+ */
+export function entmultiplexiere(puffer) {
+  const buf = Buffer.isBuffer(puffer) ? puffer : Buffer.from(puffer);
+  const teile = [];
+  let pos = 0;
+  while (pos + 8 <= buf.length) {
+    const kanal = buf[pos];
+    const laenge = buf.readUInt32BE(pos + 4);
+    // Kein gültiger Header → Puffer war gar nicht gemultiplext (z. B. TTY).
+    if (kanal > 2 || buf[pos + 1] || buf[pos + 2] || buf[pos + 3]) return buf.toString('utf8');
+    teile.push(buf.subarray(pos + 8, pos + 8 + laenge));
+    pos += 8 + laenge;
+  }
+  return Buffer.concat(teile).toString('utf8');
+}
+
 export async function getContainerLogs(containerId, tail = 100, dockerInstance) {
   const docker = getDockerInstance(dockerInstance);
   try {
     const container = docker.getContainer(containerId);
-    const logs = await container.logs({
-      stdout: true,
-      stderr: true,
-      tail: tail,
-      timestamps: true
-    });
+    const [logs, info] = await Promise.all([
+      container.logs({ stdout: true, stderr: true, tail: tail, timestamps: true }),
+      container.inspect(),
+    ]);
 
-    return logs.toString('utf8');
+    // Ohne TTY liefert Docker einen gemultiplexten Strom (8-Byte-Header je Block).
+    return info?.Config?.Tty ? logs.toString('utf8') : entmultiplexiere(logs);
   } catch (error) {
     console.error('Error fetching container logs:', error.message);
     throw error;

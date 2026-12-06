@@ -56,8 +56,10 @@ function dockerFor(req, zeitlimitMs = DOCKER_ZEITLIMIT_MS) {
   if (serverId === 'local') return undefined; // Service nutzt dann den lokalen Default
   const docker = serverManager.getDocker(serverId);
   if (!docker) {
-    const err = new Error(`Server "${serverId}" hat keinen Docker-Zugriff (nur Monitoring)`);
-    err.statusCode = 409;
+    const err = new Error(serverManager.getConnection(serverId)
+      ? `Server "${serverId}" hat keinen Docker-Zugriff (nur Monitoring)`
+      : `Unbekannter Server "${serverId}"`);
+    err.statusCode = serverManager.getConnection(serverId) ? 409 : 404;
     throw err;
   }
   // Nur Remote-Server über SSH können hängen — der lokale Socket nicht.

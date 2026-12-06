@@ -4,6 +4,7 @@
  * Licensed under the MIT License.
  */
 // Terminals, Host-Shell und Log-Streams über WebSocket
+import { Writable } from 'node:stream';
 import fs from 'fs';
 import { Client as SSHClient } from 'ssh2';
 import { hostPruefung } from '../services/sshHostKeys.js';
@@ -205,28 +206,26 @@ export async function handleLogStream(ws, data) {
     stopLogStream(ws, containerId);
 
     const container = docker.getContainer(containerId);
-    const stream = await container.logs({
-      follow: true,
-      stdout: true,
-      stderr: true,
-      tail: tail,
-      timestamps: true,
-    });
+    const [stream, info] = await Promise.all([
+      container.logs({ follow: true, stdout: true, stderr: true, tail: tail, timestamps: true }),
+      container.inspect(),
+    ]);
 
     if (!logSessions.has(ws)) logSessions.set(ws, new Map());
     logSessions.get(ws).set(containerId, stream);
 
-    stream.on('data', (chunk) => {
-      if (ws.readyState === ws.OPEN) {
-        // Strip Docker stream header (8 bytes)
-        const lines = chunk.toString('utf8');
-        ws.send(JSON.stringify({
-          type: 'log-data',
-          containerId,
-          data: lines,
-        }));
+    const senden = (text) => {
+      if (ws.readyState === ws.OPEN && text) {
+        ws.send(JSON.stringify({ type: 'log-data', containerId, data: text }));
       }
-    });
+    };
+    if (info?.Config?.Tty) {
+      stream.on('data', (chunk) => senden(chunk.toString('utf8')));
+    } else {
+      // Ohne TTY gemultiplexter Strom: Header entfernen, stdout/stderr getrennt zustellen.
+      const ziel = () => new Writable({ write(chunk, _enc, cb) { senden(chunk.toString('utf8')); cb(); } });
+      docker.modem.demuxStream(stream, ziel(), ziel());
+    }
 
     stream.on('end', () => {
       if (ws.readyState === ws.OPEN) {
