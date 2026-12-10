@@ -27,17 +27,26 @@ async function http(pfad, { method = 'GET', body, sid } = {}) {
 
 async function anmelden() {
   const { status, daten } = await http('/auth', { method: 'POST', body: { password: PASSWORT } });
-  if (status !== 200 || !daten.session?.valid) throw new Error(status === 401 ? 'Pi-hole: Passwort abgelehnt' : `Pi-hole: Anmeldung fehlgeschlagen (${status})`);
+  if (status !== 200 || !daten.session?.valid) throw new Error(status === 401 ? 'Pi-hole: Passwort abgelehnt' : status === 429 ? 'Pi-hole: zu viele Anmeldungen, bitte kurz warten' : `Pi-hole: Anmeldung fehlgeschlagen (${status})`);
   // Eine Minute Puffer vor dem Ablauf.
   sitzung = { sid: daten.session.sid, bis: Date.now() + Math.max(30, (daten.session.validity || 300) - 60) * 1000 };
   return sitzung.sid;
 }
 
+// Parallele Abfragen teilen sich EINE Anmeldung — sonst belegt jede einen eigenen
+// Sitzungsplatz und Pi-hole antwortet mit 429.
+let anmeldung = null;
+const sitzungsKennung = (erneuern = false) => {
+  if (!erneuern && sitzung && sitzung.bis > Date.now()) return sitzung.sid;
+  anmeldung ??= anmelden().finally(() => { anmeldung = null; });
+  return anmeldung;
+};
+
 async function anfrage(pfad, opts = {}) {
   if (!istEingerichtet()) throw new Error('Pi-hole ist nicht eingerichtet (PIHOLE_PASSWORD fehlt)');
-  const sid = sitzung && sitzung.bis > Date.now() ? sitzung.sid : await anmelden();
+  const sid = await sitzungsKennung();
   let r = await http(pfad, { ...opts, sid });
-  if (r.status === 401) { r = await http(pfad, { ...opts, sid: await anmelden() }); }
+  if (r.status === 401) { r = await http(pfad, { ...opts, sid: await sitzungsKennung(true) }); }
   if (r.status >= 400) throw new Error(`Pi-hole: ${r.daten?.error?.message || `Fehler ${r.status}`}`);
   return r.daten;
 }
