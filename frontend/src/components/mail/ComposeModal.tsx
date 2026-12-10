@@ -192,7 +192,7 @@ function ComposeDialog() {
       <motion.div
         initial={{ opacity: 0, y: 30, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="fixed inset-x-4 top-[10%] bottom-[10%] md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[640px] z-50 glass-card modal-panel flex flex-col overflow-hidden"
+        className="fixed inset-0 md:inset-auto md:top-[10%] md:bottom-[10%] md:left-1/2 md:-translate-x-1/2 md:w-[640px] z-50 glass-card modal-panel !rounded-none md:!rounded-2xl flex flex-col overflow-hidden pt-[env(safe-area-inset-top)] md:pt-0"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
@@ -202,7 +202,7 @@ function ComposeDialog() {
             {composeMode === 'replyAll' && 'Allen antworten'}
             {composeMode === 'forward' && 'Weiterleiten'}
           </h3>
-          <button onClick={() => setComposeOpen(false)} className="p-1.5 rounded-lg hover:bg-white/10">
+          <button onClick={() => setComposeOpen(false)} aria-label="Schließen" className="w-11 h-11 md:w-8 md:h-8 -mr-2 flex items-center justify-center rounded-lg hover:bg-white/10 active:bg-white/10">
             <X className="w-4 h-4 text-white/70" />
           </button>
         </div>
@@ -263,7 +263,7 @@ function ComposeDialog() {
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              className="glass-input w-full text-sm min-h-[200px] resize-y"
+              className="glass-input w-full text-sm min-h-[40dvh] md:min-h-[200px] resize-y"
               placeholder="Nachricht schreiben..."
             />
           </div>
@@ -278,7 +278,7 @@ function ComposeDialog() {
                   <span className="text-[11px] text-white/50">{Math.round(att.size / 1024)} KB</span>
                   <button
                     onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))}
-                    className="p-0.5 rounded hover:bg-white/10"
+                    className="w-9 h-9 md:w-6 md:h-6 -mr-1 flex items-center justify-center rounded hover:bg-white/10"
                   >
                     <Trash2 className="w-3 h-3 text-white/50" />
                   </button>
@@ -289,11 +289,11 @@ function ComposeDialog() {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center gap-2 px-4 py-3 border-t border-white/[0.06]">
+        <div className="flex items-center gap-2 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/[0.06]">
           <button
             onClick={() => sendMutation.mutate()}
             disabled={sendMutation.isPending || !to.trim()}
-            className="btn-primary py-2 px-4 text-sm flex items-center gap-2 disabled:opacity-40"
+            className="btn-primary py-3 md:py-2 px-5 md:px-4 text-sm flex items-center gap-2 disabled:opacity-40"
           >
             <Send className="w-4 h-4" />
             {sendMutation.isPending ? 'Sende...' : 'Senden'}
@@ -309,7 +309,7 @@ function ComposeDialog() {
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="btn-glass py-2 px-3 text-sm flex items-center gap-1.5"
+            className="btn-glass py-3 md:py-2 px-3.5 md:px-3 text-sm flex items-center gap-1.5"
           >
             <Paperclip className="w-4 h-4" />
             {uploading ? 'Lade...' : 'Anhang'}

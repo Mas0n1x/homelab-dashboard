@@ -3,7 +3,7 @@
  * Copyright (c) 2024-2026 DEV Mas0n1x.
  * Licensed under the MIT License.
  */
-// Posteingang, Projekte, Geld und Morgenbericht.
+// Projekte, Geld und Morgenbericht.
 import { authedFetch } from './api';
 
 /** Wie fetchApi, reicht aber die Fehlermeldung des Servers durch. */
@@ -14,16 +14,6 @@ async function ruf<T>(pfad: string, method = 'GET', body?: unknown): Promise<T> 
   return daten as T;
 }
 
-export type EintragArt = 'anfrage' | 'kuendigung' | 'ticket' | 'termin' | 'bestellung' | 'mail' | 'github' | 'alarm';
-export interface Eintrag {
-  ref: string; art: EintragArt; quelle: string; titel: string; wer?: string; text?: string; zeit: string | null;
-  href?: string; extern?: string; schwere?: string; projekt?: string; status: 'offen' | 'spaeter' | 'erledigt'; bis?: string;
-}
-export interface Posteingang { items: Eintrag[]; fehler: { quelle: string; error: string }[]; offen: number }
-
-export const getPosteingang = (neu = false) => ruf<Posteingang>(`/posteingang${neu ? '?neu=1' : ''}`);
-export const setEintrag = (ref: string, aktion: 'erledigt' | 'spaeter' | 'zurueck', bis?: string) =>
-  ruf('/posteingang/zustand', 'POST', { ref, aktion, bis });
 export const neueAufgabe = (data: { title: string; notes?: string; project?: string }) => ruf('/tasks', 'POST', data);
 
 export interface Link_ { label: string; url: string }

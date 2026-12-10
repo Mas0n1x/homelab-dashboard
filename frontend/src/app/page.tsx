@@ -18,6 +18,7 @@ import { ImageUpdatesWidget } from '@/components/dashboard/ImageUpdatesWidget';
 import { DiskForecastWidget } from '@/components/dashboard/DiskForecastWidget';
 import { ShopWidget } from '@/components/dashboard/ShopWidget';
 import { MemoryTrendWidget } from '@/components/dashboard/MemoryTrendWidget';
+import { PiholeWidget } from '@/components/dashboard/PiholeWidget';
 import { FleetActions } from '@/components/fleet/FleetActions';
 import { useFleetWebSocket } from '@/hooks/useFleetWebSocket';
 import { useServerStore } from '@/stores/serverStore';
@@ -81,6 +82,8 @@ export default function FleetOverviewPage() {
                   <ImageUpdatesWidget />
                   <DiskForecastWidget />
                   <MemoryTrendWidget />
+                  {/* Eigene Zeile über die volle Breite; bleibt bei fehlendem Passwort unsichtbar. */}
+                  <div className="md:col-span-2 empty:hidden"><PiholeWidget /></div>
                 </div>
               </CollapsibleSection>
             </div>

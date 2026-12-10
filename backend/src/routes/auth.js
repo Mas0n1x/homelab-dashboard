@@ -10,45 +10,27 @@ import * as authService from '../services/auth.js';
 import { logAudit } from '../services/audit.js';
 import { clientIp } from '../middleware/clientIp.js';
 import { schliesseSitzungen, schliesseSitzung } from '../services/sitzungen.js';
+import { sperrSekunden, merkeFehlversuch, loescheFehlversuche, wartezeitText } from '../services/loginSperre.js';
 import { istBrowser, setzeCookie, loescheCookie, tokenAusCookie } from '../middleware/sitzungsCookie.js';
 
 const router = Router();
-
-// Einfaches In-Memory-Rate-Limit für Login (Brute-Force-Schutz)
-const loginAttempts = new Map();
-const MAX_ATTEMPTS = 8;
-const WINDOW_MS = 15 * 60 * 1000;
-function loginRateLimited(ip) {
-  const rec = loginAttempts.get(ip);
-  if (!rec) return false;
-  if (Date.now() - rec.first > WINDOW_MS) { loginAttempts.delete(ip); return false; }
-  return rec.count >= MAX_ATTEMPTS;
-}
-function recordLoginFail(ip) {
-  const now = Date.now();
-  let rec = loginAttempts.get(ip);
-  if (!rec || now - rec.first > WINDOW_MS) rec = { count: 0, first: now };
-  rec.count++;
-  loginAttempts.set(ip, rec);
-}
-setInterval(() => {
-  for (const [ip, rec] of loginAttempts) if (Date.now() - rec.first > WINDOW_MS) loginAttempts.delete(ip);
-}, WINDOW_MS).unref();
 
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
     const ip = clientIp(req);
-    if (loginRateLimited(ip)) {
-      return res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.' });
-    }
-    const { username, password } = req.body;
+    const { username, password } = req.body || {};
     if (!username || !password) {
       return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
     }
+    const warten = sperrSekunden(ip, username);
+    if (warten > 0) {
+      res.set('Retry-After', String(warten));
+      return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${wartezeitText(warten)} erneut versuchen.` });
+    }
 
     // Schon vor der Prüfung zählen, sonst laufen parallele Anfragen an der Sperre vorbei.
-    recordLoginFail(ip);
+    merkeFehlversuch(ip, username);
 
     const db = getDb();
     const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
@@ -62,7 +44,7 @@ router.post('/login', async (req, res) => {
       logAudit('auth.login_failed', user.username, { ip }, user.id);
       return res.status(401).json({ error: 'Ungültige Anmeldedaten' });
     }
-    loginAttempts.delete(ip);
+    loescheFehlversuche(ip, username);
 
     // Meldet sich derselbe Browser erneut an, ersetzt das seine alte Sitzung.
     const bisher = tokenAusCookie(req);

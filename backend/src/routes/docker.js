@@ -10,6 +10,7 @@ import { getAufraeumPlan, setAufraeumPlan } from '../services/autoCleanup.js';
 import serverManager from '../services/serverManager.js';
 import { logAudit } from '../services/audit.js';
 import { checkFleetImageUpdates, checkServerImageUpdates, getLastImageUpdateRun } from '../services/imageUpdates.js';
+import { addMaintenance, removeMaintenance } from '../services/alerting/einstellungen.js';
 
 const router = Router();
 
@@ -405,8 +406,15 @@ router.get('/updates/check', async (req, res) => {
 
 router.post('/updates/pull/:id', async (req, res) => {
   try {
-    const result = await dockerService.pullAndRecreate(req.params.id, dockerFor(req));
-    res.json(result);
+    // Während des Austauschs gilt ein kurzes Wartungsfenster: Statusseite zeigt „Wartung",
+    // der Alarm für den kurz fehlenden Container bleibt aus.
+    const serverId = req.query.serverId || 'local';
+    const fenster = addMaintenance({ serverId, minutes: 10, reason: 'Image-Update' });
+    try {
+      res.json(await dockerService.pullAndRecreate(req.params.id, dockerFor(req)));
+    } finally {
+      removeMaintenance(fenster.id);
+    }
   } catch (error) {
     fail(res, error, error.message);
   }

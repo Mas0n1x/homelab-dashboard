@@ -11,6 +11,7 @@ import { recordSeenServices, purgeVanishedServices } from '../services/serviceRe
 import { checkAllServices } from '../services/uptime.js';
 import * as portfolio from '../services/portfolio.js';
 import { cleanupExpiredTokens } from '../services/auth.js';
+import { raeumeLoginSperreAuf } from '../services/loginSperre.js';
 import { checkAlerts, checkServiceAlerts, sendStatusReport, checkForecastAlerts, notifyImageUpdates, checkMemoryTrendAlerts, liefereSammelmeldungen } from '../services/alerting.js';
 import { laufeWennFaellig } from '../services/autoCleanup.js';
 import { berichtWennFaellig } from '../services/morgenbericht.js';
@@ -344,6 +345,7 @@ export function starteJobs() {
   setInterval(() => {
     try {
       cleanupExpiredTokens();
+      raeumeLoginSperreAuf();
     } catch (error) {
       console.error('Token cleanup error:', error.message);
     }

@@ -69,6 +69,7 @@ const EMPTY_FORM: ServiceForm = { name: '', url: '', icon: 'link', description: 
 
 function ServiceTile({ svc, onOpen }: { svc: StatusService; onOpen: () => void }) {
   const offen = !!svc.unchecked && !svc.vanished;
+  const wartung = !!svc.wartung && svc.current === false && !svc.vanished;
   const isUp = svc.current !== false && !svc.vanished && !offen;
   const uptime = svc.uptime24h;
   const Icon = getIcon(svc.icon || 'link');
@@ -86,9 +87,9 @@ function ServiceTile({ svc, onOpen }: { svc: StatusService; onOpen: () => void }
         <div className="flex items-start justify-between gap-2">
           <div className={clsx(
             'w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0',
-            svc.vanished || offen ? 'bg-white/[0.05]' : isUp ? 'bg-accent/10' : 'bg-red-500/10',
+            svc.vanished || offen ? 'bg-white/[0.05]' : isUp ? 'bg-accent/10' : wartung ? 'bg-amber-500/10' : 'bg-red-500/10',
           )}>
-            <Icon className={clsx('w-5 h-5', svc.vanished || offen ? 'text-white/50' : isUp ? 'text-accent-light' : 'text-red-400')} />
+            <Icon className={clsx('w-5 h-5', svc.vanished || offen ? 'text-white/50' : isUp ? 'text-accent-light' : wartung ? 'text-amber-400' : 'text-red-400')} />
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
             {svc.source === 'docker' && (
@@ -98,7 +99,7 @@ function ServiceTile({ svc, onOpen }: { svc: StatusService; onOpen: () => void }
             )}
             <span className="relative flex h-2.5 w-2.5">
               {isUp && <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />}
-              <span className={clsx('relative inline-flex rounded-full h-2.5 w-2.5', svc.vanished || offen ? 'bg-white/25' : isUp ? 'bg-emerald-400' : 'bg-red-400')} />
+              <span className={clsx('relative inline-flex rounded-full h-2.5 w-2.5', svc.vanished || offen ? 'bg-white/25' : isUp ? 'bg-emerald-400' : wartung ? 'bg-amber-400' : 'bg-red-400')} />
             </span>
           </div>
         </div>
@@ -139,7 +140,7 @@ function ServiceTile({ svc, onOpen }: { svc: StatusService; onOpen: () => void }
               : uptime >= 80 ? 'text-amber-400'
               : 'text-red-400',
           )}>
-            {svc.vanished ? 'entfernt' : offen ? 'ungeprüft' : uptime !== null ? `${uptime}% · 24h` : '–'}
+            {svc.vanished ? 'entfernt' : offen ? 'ungeprüft' : wartung ? 'Wartung' : uptime !== null ? `${uptime}% · 24h` : '–'}
           </span>
           <span className="text-white/55">{svc.avgResponseTime ? `${svc.avgResponseTime} ms` : ''}</span>
         </div>
@@ -236,6 +237,7 @@ export default function StatusPage() {
   }), [data]);
 
   const allOk = summary.down === 0 && summary.total > 0;
+  const inWartung = summary.maintenance ?? 0;
 
   const openEdit = (svc: StatusService) => {
     setEditForm({
@@ -300,7 +302,7 @@ export default function StatusPage() {
           <div className="flex-1 min-w-0">
             <p className="text-base font-semibold">
               {isLoading ? 'Lade Status …'
-                : allOk ? 'Alle Systeme betriebsbereit'
+                : allOk ? (inWartung ? `Geplante Wartung — ${inWartung} ${inWartung === 1 ? 'Dienst' : 'Dienste'} pausiert` : 'Alle Systeme betriebsbereit')
                 : `${summary.down} von ${summary.total} Diensten offline`}
             </p>
             <p className="text-xs text-white/55 mt-0.5">
@@ -375,10 +377,10 @@ export default function StatusPage() {
             <div className="flex items-center gap-3">
               <span className={clsx(
                 'w-2.5 h-2.5 rounded-full flex-shrink-0',
-                detail.vanished || detail.unchecked ? 'bg-white/25' : detail.current !== false ? 'bg-emerald-400' : 'bg-red-400',
+                detail.vanished || detail.unchecked ? 'bg-white/25' : detail.current !== false ? 'bg-emerald-400' : detail.wartung ? 'bg-amber-400' : 'bg-red-400',
               )} />
               <span className="text-sm text-white/70">
-                {detail.vanished ? 'Nicht mehr auf dem Server gefunden' : detail.unchecked ? `Ungeprüft — ${detail.unchecked}` : detail.current !== false ? 'Online' : 'Offline'}
+                {detail.vanished ? 'Nicht mehr auf dem Server gefunden' : detail.unchecked ? `Ungeprüft — ${detail.unchecked}` : detail.current !== false ? 'Online' : detail.wartung ? `Wartung${detail.wartung.reason ? ` — ${detail.wartung.reason}` : ''} (bis ${new Date(detail.wartung.until).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr)` : 'Offline'}
               </span>
               <span className="ml-auto text-[11px] px-1.5 py-0.5 rounded bg-white/[0.05] text-white/55 border border-white/10">{detail.category}</span>
               {detail.source === 'docker' && (

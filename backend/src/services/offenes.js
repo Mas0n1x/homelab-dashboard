@@ -3,8 +3,8 @@
  * Copyright (c) 2024-2026 DEV Mas0n1x.
  * Licensed under the MIT License.
  */
-// Alles, was auf eine Reaktion wartet, in einer Liste. Die Quellen bleiben
-// unverändert — "erledigt" und "später" merkt sich nur das Dashboard.
+// Alles, was auf eine Reaktion wartet, über alle Quellen. Datenbasis des
+// Morgenberichts; die Quellen bleiben unverändert.
 import { getDb } from './database.js';
 import { sammleAnfragen } from './anfragen.js';
 import * as salenet from './salenet.js';
@@ -105,7 +105,7 @@ const QUELLEN = {
 };
 
 let cache = null;
-export const leerePosteingangCache = () => { cache = null; };
+export const leereOffenesCache = () => { cache = null; };
 
 /** Rohdaten aller Quellen, eine Minute zwischengespeichert (Mail-Konten sind langsam). */
 async function sammle(userId) {
@@ -125,44 +125,14 @@ async function sammle(userId) {
   return daten;
 }
 
-export function zustandVon(ref, zustaende, ausgeblendet, jetzt) {
-  const z = zustaende.get(ref);
-  // Alarme lassen sich nur zurückstellen, nie dauerhaft wegklicken.
-  if (z?.state === 'snoozed' && z.until > jetzt) return { status: 'spaeter', bis: z.until };
-  if (z?.state === 'done') return { status: 'erledigt' };
-  if (ausgeblendet.has(ref)) return { status: 'erledigt' };
-  return { status: 'offen' };
-}
-
-export async function posteingang(userId) {
+export async function offenes(userId) {
   const { items, fehler } = await sammle(userId);
-  const db = getDb();
-  const zustaende = new Map(db.prepare('SELECT * FROM inbox_state').all().map((z) => [z.ref, z]));
-  const ausgeblendet = new Set(db.prepare('SELECT ref FROM dismissed_requests').all().map((z) => z.ref));
-  const jetzt = new Date().toISOString();
-  const liste = items.map((i) => ({ ...i, ...zustandVon(i.ref, zustaende, ausgeblendet, jetzt) }));
+  // Was im Dashboard unter „Anfragen" ausgeblendet wurde, bleibt auch im Bericht weg.
+  const ausgeblendet = new Set(getDb().prepare('SELECT ref FROM dismissed_requests').all().map((z) => z.ref));
+  const liste = items.filter((i) => !ausgeblendet.has(i.ref));
   // Kritisches zuerst, dann Kundschaft, dann Alarme; Mails und GitHub zuletzt. Je Gruppe neu oben.
   const KUNDSCHAFT = ['anfrage', 'bestellung', 'termin', 'ticket'];
   const rang = (i) => (i.schwere === 'critical' ? 0 : i.art === 'kuendigung' ? 1 : KUNDSCHAFT.includes(i.art) ? 2 : i.art === 'alarm' ? 3 : i.art === 'mail' ? 4 : 5);
   liste.sort((a, b) => rang(a) - rang(b) || String(b.zeit || '').localeCompare(String(a.zeit || '')));
-  return { items: liste, fehler, offen: liste.filter((i) => i.status === 'offen').length };
-}
-
-export function setzeZustand(ref, aktion, bis) {
-  const db = getDb();
-  const schluessel = String(ref || '').slice(0, 300);
-  if (!schluessel) throw new Error('Eintrag fehlt');
-  if (aktion === 'erledigt') {
-    if (schluessel.startsWith('alarm:')) throw new Error('Alarme lassen sich nur zurückstellen');
-    db.prepare("INSERT OR REPLACE INTO inbox_state (ref, state, until, updated_at) VALUES (?, 'done', NULL, datetime('now'))").run(schluessel);
-  } else if (aktion === 'spaeter') {
-    const zeit = new Date(bis);
-    if (Number.isNaN(zeit.getTime()) || zeit <= new Date()) throw new Error('Zeitpunkt muss in der Zukunft liegen');
-    db.prepare("INSERT OR REPLACE INTO inbox_state (ref, state, until, updated_at) VALUES (?, 'snoozed', ?, datetime('now'))").run(schluessel, zeit.toISOString());
-  } else if (aktion === 'zurueck') {
-    db.prepare('DELETE FROM inbox_state WHERE ref = ?').run(schluessel);
-    db.prepare('DELETE FROM dismissed_requests WHERE ref = ?').run(schluessel);
-  } else {
-    throw new Error('Unbekannte Aktion');
-  }
+  return { items: liste, fehler };
 }

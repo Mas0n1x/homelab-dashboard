@@ -30,6 +30,13 @@ http {
                                 '$status $body_bytes_sent "$http_user_agent"';
     access_log /var/log/nginx/access.log ohne_geheimnisse;
 
+    # HSTS nur, wenn die Anfrage über HTTPS (Cloudflare-Tunnel) ankommt — im Heimnetz
+    # per HTTP wäre der Kopf wirkungslos und ein Fehlschlag nicht reparierbar.
+    map $http_x_forwarded_proto $hsts_wert {
+        default "";
+        https   "max-age=31536000";
+    }
+
     # Rate limiting for auth endpoints (brute-force protection)
     limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/s;
 
@@ -48,8 +55,13 @@ http {
         # Security headers
         add_header X-Frame-Options "SAMEORIGIN" always;
         add_header X-Content-Type-Options "nosniff" always;
-        add_header X-XSS-Protection "1; mode=block" always;
+        # Der alte XSS-Filter der Browser ist selbst eine Angriffsfläche; die CSP kommt vom Frontend.
+        add_header X-XSS-Protection "0" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Strict-Transport-Security $hsts_wert always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()" always;
+        add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+        add_header X-Permitted-Cross-Domain-Policies "none" always;
 
         # Frontend
         location / {

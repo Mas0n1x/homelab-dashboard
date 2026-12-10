@@ -6,10 +6,12 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Paperclip, RefreshCw, Inbox } from 'lucide-react';
+import { Paperclip, RefreshCw, Inbox, Trash2, MailOpen, Mail as MailIcon } from 'lucide-react';
 import { clsx } from 'clsx';
 import * as api from '@/lib/api';
 import { useMailStore } from '@/stores/mailStore';
+import { useSnackStore } from '@/stores/snackStore';
+import { SwipeRow } from '@/components/ui/SwipeRow';
 import { accountColor } from './MailboxSidebar';
 import type { MailOverview, UnifiedEmail } from '@/lib/types';
 
@@ -47,25 +49,55 @@ export function UnifiedInbox({ overview }: { overview: MailOverview | undefined 
     staleTime: 30000,
   });
 
+  const aktualisiere = () => {
+    queryClient.invalidateQueries({ queryKey: ['mail-unified'] });
+    queryClient.invalidateQueries({ queryKey: ['mail-overview'] });
+    queryClient.invalidateQueries({ queryKey: ['mail-unread'] });
+  };
+
   const markRead = useMutation({
-    mutationFn: async (mail: UnifiedEmail) => {
+    mutationFn: async ({ mail, gelesen = true }: { mail: UnifiedEmail; gelesen?: boolean }) => {
       await api.jmapCall(mail.accountEmail, [
         ['Email/set', {
           accountId: mail.accountId,
-          update: { [mail.id]: { 'keywords/$seen': true } },
+          update: { [mail.id]: { 'keywords/$seen': gelesen ? true : null } },
         }, '0'],
       ]);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['mail-unified'] });
-      queryClient.invalidateQueries({ queryKey: ['mail-overview'] });
-      queryClient.invalidateQueries({ queryKey: ['mail-unread'] });
+    onSuccess: aktualisiere,
+  });
+
+  // Löschen = in den Papierkorb des jeweiligen Kontos, mit „Rückgängig".
+  const zeige = useSnackStore(st => st.zeige);
+  const loesche = useMutation({
+    mutationFn: async (mail: UnifiedEmail) => {
+      const papierkorb = accounts.find(a => a.email === mail.accountEmail)?.folders.find(f => f.role === 'trash');
+      if (!papierkorb) throw new Error('Kein Papierkorb gefunden');
+      const neu: Record<string, boolean | null> = Object.fromEntries(Object.keys(mail.mailboxIds || {}).map(k => [k, null]));
+      neu[papierkorb.id] = true;
+      await api.jmapCall(mail.accountEmail, [['Email/set', { accountId: mail.accountId, update: { [mail.id]: { mailboxIds: neu } } }, '0']]);
+      return papierkorb.id;
     },
+    onSuccess: (papierkorbId, mail) => {
+      aktualisiere();
+      zeige('Mail in den Papierkorb verschoben', {
+        aktion: {
+          label: 'Rückgängig',
+          onClick: async () => {
+            const zurueck: Record<string, boolean | null> = Object.fromEntries(Object.keys(mail.mailboxIds || {}).map(k => [k, true]));
+            zurueck[papierkorbId] = null;
+            await api.jmapCall(mail.accountEmail, [['Email/set', { accountId: mail.accountId, update: { [mail.id]: { mailboxIds: zurueck } } }, '0']]);
+            aktualisiere();
+          },
+        },
+      });
+    },
+    onError: (e: Error) => zeige(e.message, { art: 'fehler' }),
   });
 
   const handleClick = (mail: UnifiedEmail) => {
     openEmail(mail.id, mail.accountEmail);
-    if (!mail.keywords?.['$seen']) markRead.mutate(mail);
+    if (!mail.keywords?.['$seen']) markRead.mutate({ mail });
   };
 
   const emails = data?.emails ?? [];
@@ -93,7 +125,7 @@ export function UnifiedInbox({ overview }: { overview: MailOverview | undefined 
             queryClient.invalidateQueries({ queryKey: ['mail-unified'] });
             queryClient.invalidateQueries({ queryKey: ['mail-overview'] });
           }}
-          className="btn-glass p-1.5 text-white/70 hover:text-white transition-all"
+          className="btn-glass p-2.5 md:p-1.5 text-white/70 hover:text-white transition-all"
           title="Aktualisieren"
         >
           <RefreshCw className={clsx('w-4 h-4', isFetching && 'animate-spin')} />
@@ -112,11 +144,21 @@ export function UnifiedInbox({ overview }: { overview: MailOverview | undefined 
             const farbe = accountColor(accounts, mail.accountEmail);
 
             return (
-              <div
+              <SwipeRow
                 key={`${mail.accountEmail}-${mail.id}`}
                 onClick={() => handleClick(mail)}
+                rechts={{
+                  label: isRead ? 'Ungelesen' : 'Gelesen',
+                  icon: isRead ? <MailIcon className="w-5 h-5" /> : <MailOpen className="w-5 h-5" />,
+                  farbe: 'rgb(79 70 229)',
+                  onTrigger: () => markRead.mutate({ mail, gelesen: !isRead }),
+                }}
+                links={{ label: 'Löschen', icon: <Trash2 className="w-5 h-5" />, farbe: 'rgb(220 38 38)', onTrigger: () => loesche.mutate(mail) }}
+                className="cursor-pointer"
+              >
+              <div
                 className={clsx(
-                  'flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer transition-all hover:bg-white/[0.04]',
+                  'flex items-center gap-3 px-3 sm:px-4 py-3.5 md:py-3 transition-colors hover:bg-white/[0.04] active:bg-white/[0.06]',
                   !isRead && 'bg-white/[0.02]',
                 )}
               >
@@ -150,6 +192,7 @@ export function UnifiedInbox({ overview }: { overview: MailOverview | undefined 
 
                 {mail.hasAttachment && <Paperclip className="w-3.5 h-3.5 text-white/50 shrink-0" />}
               </div>
+              </SwipeRow>
             );
           })}
         </div>

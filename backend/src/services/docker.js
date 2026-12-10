@@ -615,11 +615,31 @@ function neuanlageAngaben(inspect) {
 }
 
 const STARTPRUEFUNG_MS = 3000;
+// Hat das Image einen HEALTHCHECK, muss der neue Container „healthy" werden.
+const GESUNDHEIT_MAX_MS = 90000;
+
+/** Wartet, bis ein frisch gestarteter Container stabil läuft; wirft sonst. */
+async function pruefeNeuenContainer(neu, { startPruefungMs, gesundheitMaxMs }) {
+  await new Promise(r => setTimeout(r, startPruefungMs));
+  const ende = Date.now() + gesundheitMaxMs;
+  for (;;) {
+    const stand = (await neu.inspect()).State;
+    if (!stand.Running || stand.Restarting) {
+      throw new Error(`Der neue Container läuft nicht (Exit-Code ${stand.ExitCode})`);
+    }
+    const gesundheit = stand.Health?.Status;
+    if (!gesundheit) return 'laeuft';
+    if (gesundheit === 'healthy') return 'gesund';
+    if (gesundheit === 'unhealthy') throw new Error('Der Health-Check des neuen Containers schlägt fehl');
+    if (Date.now() >= ende) throw new Error(`Der neue Container wurde nicht innerhalb von ${Math.round(gesundheitMaxMs / 1000)} s gesund`);
+    await new Promise(r => setTimeout(r, Math.min(2000, Math.max(50, gesundheitMaxMs / 10))));
+  }
+}
 
 // Reihenfolge: erst Image holen, alten Container nur umbenennen und stoppen,
 // neuen anlegen und starten. Gelöscht wird der alte erst, wenn der neue läuft —
 // sonst kommt er zurück.
-export async function pullAndRecreate(containerId, dockerInstance, { startPruefungMs = STARTPRUEFUNG_MS } = {}) {
+export async function pullAndRecreate(containerId, dockerInstance, { startPruefungMs = STARTPRUEFUNG_MS, gesundheitMaxMs = GESUNDHEIT_MAX_MS } = {}) {
   const docker = getDockerInstance(dockerInstance);
   try {
     const inspect = await docker.getContainer(containerId).inspect();
@@ -646,6 +666,7 @@ export async function pullAndRecreate(containerId, dockerInstance, { startPruefu
 
     await alt.rename({ name: `${name}-alt-${Date.now()}` });
     let neu;
+    let gesundheit = lief ? 'laeuft' : 'gestoppt';
     try {
       if (lief) await alt.stop();
       neu = await docker.createContainer({
@@ -659,12 +680,9 @@ export async function pullAndRecreate(containerId, dockerInstance, { startPruefu
       }
       if (lief) {
         await neu.start();
-        // Ein Start ohne Fehler heißt noch nicht, dass der Prozess oben bleibt.
-        await new Promise(r => setTimeout(r, startPruefungMs));
-        const stand = (await neu.inspect()).State;
-        if (!stand.Running || stand.Restarting) {
-          throw new Error(`Der neue Container läuft nicht (Exit-Code ${stand.ExitCode})`);
-        }
+        // Ein Start ohne Fehler heißt noch nicht, dass der Prozess oben bleibt —
+        // und mit HEALTHCHECK zählt erst „healthy".
+        gesundheit = await pruefeNeuenContainer(neu, { startPruefungMs, gesundheitMaxMs });
       }
     } catch (error) {
       try { await (neu || docker.getContainer(name)).remove({ force: true }); } catch { /* nicht angelegt */ }
@@ -679,7 +697,7 @@ export async function pullAndRecreate(containerId, dockerInstance, { startPruefu
     }
 
     try { await alt.remove(); } catch (e) { console.warn(`Alter Container von ${name} blieb liegen: ${e.message}`); }
-    return { success: true, newId: neu.id };
+    return { success: true, newId: neu.id, name, image: inspect.Config.Image, gesundheit };
   } catch (error) {
     console.error('Error pulling and recreating:', error.message);
     throw error;

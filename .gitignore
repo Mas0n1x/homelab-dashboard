@@ -67,3 +67,7 @@ cf-backups/
 # TypeScript-Build-Zwischenstand. Ändert sich bei JEDEM Build und war
 # versehentlich eingecheckt — sorgte für Rauschen in jedem Diff.
 *.tsbuildinfo
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/

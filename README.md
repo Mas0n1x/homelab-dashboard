@@ -6,73 +6,50 @@ Ein umfassendes, modernes Dashboard für deinen Raspberry Pi 5 Homelab-Server mi
 
 ## Features
 
-### System-Monitoring (via Glances API)
-- CPU-Auslastung mit Echtzeit-Graph
-- RAM-Nutzung mit Historie
-- Disk-Auslastung mit Treemap-Visualisierung
-- Netzwerk-Traffic (Upload/Download)
-- CPU-Temperatur & Sensoren
-- System-Uptime
+### Flotte und Monitoring
+- Mehrere Server (Raspberry Pi, VMs, VPS, Proxmox-Gäste, TrueNAS) in einer Übersicht: CPU, RAM, Platten, Netzwerk, Temperaturen über **Glances** (v4 und v5)
+- Langzeitmetriken mit Stundenwerten, Platten-Prognose („voll in ~N Tagen") und RAM-Trend gegen schleichende Speicherlecks
+- Statusseite mit Verfügbarkeit (24 h / 7 d / 30 d / 90 d), stabiler Dienst-Kennung über Redeploys, „Neu"-/„Entfernt"-Marken und Anzeige **geplanter Wartung**
+- **Pi-hole-Kachel** (v6): Blockrate, meistgeblockte Domains, aktivste Clients, Blocken pausieren
+- Speedtest, Traffic-Übersicht, Reverse-Tunnel-Status
 
-### Docker-Management
-- Container-Übersicht gruppiert nach Compose-Projekten
-- Container starten, stoppen und neustarten mit Bestätigungsdialog
-- Container-Logs, Details und Ressourcen-Monitoring (CPU/RAM inline)
-- Docker Compose Projekt-Management (Start/Stop/Restart pro Projekt)
-- Compose-Editor mit Datei-Bearbeitung direkt im Browser
-- Image-Verwaltung mit Update-Prüfung und Pull
-- Volume- und Netzwerk-Übersicht
-- Port-Mapping-Tabelle aller Container
-- Container-Vergleichs-Ansicht
-- Container-Templates zum schnellen Deployen
-- Disk-Usage Treemap-Visualisierung
-- System Prune (Images, Volumes, Container)
+### Docker
+- Container je Server (lokal und über SSH) starten, stoppen, neustarten, Logs, Details, Statistik, Shell im Browser (xterm.js)
+- Compose-Projekte steuern und im Browser bearbeiten (mit `.bak`-Sicherung), Templates, Volumes, Netzwerke, Port-Übersicht, Aufräumen mit Vorschau
+- **Update-Assistent:** Image-Digest-Prüfung ohne Pull, dann Austausch mit Health-Check — schlägt der Start oder der Health-Check fehl, kommt der alte Container automatisch zurück; währenddessen gilt ein kurzes Wartungsfenster
 
-### Service-Management (in Docker integriert)
-- Automatische Service-Discovery aus Docker-Containern
-- Manuelle Services hinzufügen, bearbeiten und löschen
-- Online/Offline Status mit Uptime-Tracking (24h/7d/30d)
-- Service-Favoriten für schnellen Zugriff
-- Service-Overrides für automatisch erkannte Services
-- Kategorisierte Darstellung mit Statusanzeige
+### Alarme und Betrieb
+- Schwellwert-, Dienst-, Container-, Reboot- und Prognose-Alarme per Discord, Telegram und Web-Push, mit Ruhezeiten, Sammelmeldungen und **Wartungsfenstern**
+- „Aufmerksamkeit"-Band auf der Startseite: was gerade Zuwendung braucht
+- Morgenbericht (Einnahmen, Offenes, Termine, fällige Aufgaben, Probleme) an die Alarm-Kanäle
+- Backup-Zentrale: Datenbank-Backups mit Zeitplan, Aufbewahrung, Restore-Test und Off-Site-Kopie per SFTP; Proxmox- und TrueNAS-Sicherungen im Blick
 
-### E-Mail-Client
-- JMAP-Protokoll mit Stalwart Mail-Server Integration
-- Multi-Account-Verwaltung mit Account-Wechsel
-- E-Mail-Komposition mit Anhängen (bis 30 MB)
-- Ordner-Navigation und Suche
-- Mail-Admin-Panel (Accounts, Domains, DKIM)
-- Inbound-Webhook für eingehende Mails
+### Zentrale (Projekte, Geld, Business)
+- **Projekte** bündeln Container-Gruppen, Repos (GitHub-Stand, CI), Aufgaben, Zeiten, Geld und Log-Fehler
+- **Geld:** Einnahmen und Ausgaben nach Zahlungsdatum, wiederkehrende Buchungen, eigene Rechnungen, Rücklage, Jahresvergleich
+- Anfragen und Kundendaten aus SaleNet, Portfolio und Etsy; Ein-Klick-Admin-Zugänge (SSO) zu den Diensten
 
-### Web-Terminal
-- Browser-basierte Container-Shell via xterm.js
-- Interaktiver Echtzeit-Terminal über WebSocket
+### Mail
+- Eigener Mailserver (Stalwart, JMAP) mit mehreren Postfächern, gemeinsamem Eingang, Suche, Anhängen und Verwaltung (Konten, Domains, DKIM)
+- Externe Bilder blockiert, bis man sie freigibt; Inbound-Webhook über einen Cloudflare Worker
+- **Handy:** Wischen nach rechts = gelesen/ungelesen, nach links = löschen (mit „Rückgängig"), feste Aktionsleiste im Leser, Vollbild-Verfassen
 
-### Productivity-Tracker
-- Kanban-Board (TODO, In Progress, Done) mit Drag & Drop
-- Pomodoro-Timer und Focus-Mode
-- Projekt-Verwaltung mit Kategorien
-- Achievements und Gamification (Level, XP)
-- Task-Heatmap, Statistiken und Genauigkeitsanalyse
-- Notizen pro Projekt
-- Backup Export/Import
+### Aufgaben und Zeit
+- Liste und Kanban, Unteraufgaben, Fälligkeit, Projekte, Schnellerfassung (`@Projekt`, `!hoch`, `heute`)
+- Zeiterfassung mit Uhr pro Aufgabe, Stundensätzen und Rechnungsbau
+- **Handy:** Wischen = erledigt/löschen, Aktionen als Bottom-Sheet, große Tippflächen
 
-### Portfolio-Dashboard
-- Anfragen-, Kunden- und Rechnungsverwaltung
-- Terminplanung und Benachrichtigungen
-- Analytics-Übersicht
+### Weiteres
+- Dateien-Explorer mit Upload, Freigabelinks (Token, Passwort, Ablauf), Web-Terminal
+- Minecraft-Server (Konsole, Plugins, BlueMap), Discord-Bots (SaleNet, Portfolio) in einer eigenen Laufzeit
+- Kalender, Notizen, Lesezeichen, Command Palette, Wetter, Glass-Theme mit Akzentfarben, installierbar als PWA
 
-### Weitere Features
-- JWT-basierte Authentifizierung mit Token-Refresh
-- Multi-Server-Verwaltung
-- Anpassbares Glass-Morphism-Theme mit Akzentfarben
-- Command Palette für schnelle Navigation
-- Wetter-Widget, Kalender, Notizen, Lesezeichen
-- Discord & Telegram Alert-Benachrichtigungen mit Test-Funktion
-- Netzwerk-Speedtest
-- Datenbank-Backup und Audit-Logs
-- Echtzeit-Updates via WebSocket
-- Mobile-optimiertes Layout
+### Sicherheit
+- JWT mit rotierenden Sitzungs-Cookies, einsehbare Sitzungen, Audit-Log
+- **Login-Sperre in SQLite** (je IP und je Konto, wachsende Wartezeit, übersteht Neustarts)
+- Content-Security-Policy mit Nonce, HSTS (nur über HTTPS), Permissions-Policy, Host-Key-Pinning für SSH
+- Zugangsdaten für Mail verschlüsselt (`MAIL_CRYPT_KEY`)
+
 
 ## Tech-Stack
 
@@ -149,91 +126,28 @@ Das Dashboard ist jetzt unter Port 80 erreichbar.
 
 ```
 homelab-dashboard/
-├── docker-compose.yml          # Docker Compose Konfiguration
-├── config.json                 # Service-Konfiguration
-├── .env.example                # Umgebungsvariablen-Vorlage
-├── README.md
-│
-├── backend/                    # Node.js API Server
-│   ├── Dockerfile
-│   ├── package.json
-│   └── src/
-│       ├── index.js            # Express + WebSocket Server
-│       ├── routes/             # API Route Handler (20 Dateien)
-│       │   ├── auth.js         # Authentifizierung
-│       │   ├── system.js       # System-Monitoring
-│       │   ├── docker.js       # Docker-Management
-│       │   ├── services.js     # Service-Verwaltung
-│       │   ├── servers.js      # Multi-Server
-│       │   ├── favorites.js    # Favoriten
-│       │   ├── mail.js         # E-Mail (JMAP)
-│       │   ├── mailInbound.js  # Eingehende Mails
-│       │   ├── tracker.js      # Productivity-Tracker
-│       │   ├── portfolio.js    # Portfolio
-│       │   ├── uptime.js       # Uptime-Monitoring
-│       │   ├── speedtest.js    # Netzwerk-Speedtest
-│       │   ├── alerts.js       # Benachrichtigungen
-│       │   ├── notes.js        # Notizen
-│       │   ├── bookmarks.js    # Lesezeichen
-│       │   ├── calendar.js     # Kalender
-│       │   ├── templates.js    # Container-Templates
-│       │   ├── backup.js       # Datenbank-Backup
-│       │   └── audit.js        # Audit-Logs
-│       ├── services/           # Business Logic (15 Dateien)
-│       │   ├── database.js     # SQLite-Integration
-│       │   ├── docker.js       # Docker API Wrapper
-│       │   ├── mail.js         # Mail-Verarbeitung
-│       │   ├── auth.js         # JWT & Authentifizierung
-│       │   ├── tracker.js      # Productivity-Logik
-│       │   ├── glances.js      # System-Monitoring
-│       │   ├── uptime.js       # Uptime-Tracking
-│       │   ├── portfolio.js    # Portfolio-Logik
-│       │   ├── discovery.js    # Service-Discovery
-│       │   ├── alerting.js     # Alert-Benachrichtigungen
-│       │   ├── speedtest.js    # Speedtest-Ausführung
-│       │   ├── backup.js       # Backup-Verwaltung
-│       │   └── serverManager.js # Multi-Server-Verwaltung
-│       └── middleware/
-│           └── auth.js         # JWT-Verifizierung
-│
-├── frontend/                   # Next.js Dashboard
-│   ├── Dockerfile
-│   ├── package.json
-│   ├── next.config.js
-│   ├── tailwind.config.ts
-│   └── src/
-│       ├── app/                # Next.js App Router
-│       │   ├── page.tsx        # Dashboard Home
-│       │   ├── layout.tsx      # Root Layout
-│       │   ├── login/          # Login
-│       │   ├── docker/         # Docker-Management + Services
-│       │   ├── logs/           # Log-Streaming
-│       │   ├── mail/           # E-Mail-Client
-│       │   ├── portfolio/      # Portfolio
-│       │   ├── services/       # Redirect → Docker
-│       │   ├── settings/       # Einstellungen
-│       │   ├── terminal/       # Web-Terminal
-│       │   └── tracker/        # Productivity-Tracker
-│       ├── components/         # React-Komponenten
-│       │   ├── auth/           # Authentifizierung
-│       │   ├── dashboard/      # Dashboard-Widgets
-│       │   ├── docker/         # Docker-Komponenten
-│       │   ├── layout/         # Layout (Header, Nav, Mobile Nav)
-│       │   ├── mail/           # Mail-Komponenten
-│       │   ├── monitoring/     # System-Monitoring Charts
-│       │   ├── services/       # Service-Komponenten
-│       │   ├── tracker/        # Tracker-Komponenten
-│       │   └── ui/             # Generische UI-Komponenten
-│       ├── hooks/              # Custom React Hooks
-│       ├── stores/             # Zustand State Stores
-│       ├── lib/                # Utilities & Types
-│       └── styles/             # Globale Styles
-│
-├── nginx/                      # Reverse Proxy
-│   └── nginx.conf
-│
-└── cloudflare-worker/          # Cloudflare Worker Integration (optional)
+├── docker-compose.yml / docker-compose.ares.yml   # Compose (allgemein / Produktivserver „ares")
+├── nginx/                      # Reverse Proxy (Sicherheits-Header, Rate-Limit)
+├── backend/                    # Node.js 24 + Express
+│   ├── src/
+│   │   ├── index.js            # Server, Routen, WebSocket
+│   │   ├── routes/             # API-Routen je Bereich
+│   │   ├── services/           # Fachlogik (Docker, Glances, Alarme, Backup, Pi-hole, …)
+│   │   ├── db/
+│   │   │   ├── schema.js       # Ausgangsschema (idempotent)
+│   │   │   ├── einmalig.js     # einmalige Bereinigungen
+│   │   │   └── migrations/     # nummerierte Migrationen (neue Tabellen hier anlegen)
+│   │   ├── jobs/               # Hintergrundjobs
+│   │   ├── middleware/ , ws/
+│   └── test/                   # node:test
+├── frontend/                   # Next.js 16 (App Router)
+│   ├── src/app/                # Seiten
+│   ├── src/components/ , stores/ , hooks/ , lib/
+│   └── e2e/                    # Playwright-Rauchtests (Desktop und Handy)
+├── bot-runtime/                # Discord-Bots (SaleNet, Portfolio)
+└── cloudflare-worker/          # Mail-Eingang über Cloudflare Email Routing
 ```
+
 
 ## Konfiguration
 
@@ -264,182 +178,25 @@ Service-Links werden im Docker-Bereich unter dem Tab **Services** verwaltet:
 
 Services aus Docker-Containern werden automatisch erkannt und können über Overrides angepasst werden.
 
-## API Endpoints
+## API
 
-### Auth
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/auth/login` | POST | Login |
-| `/api/auth/refresh` | POST | Token erneuern |
-| `/api/auth/logout` | POST | Logout |
-| `/api/auth/password` | PUT | Passwort ändern |
-| `/api/auth/status` | GET | Auth-Status prüfen |
+Alle Routen liegen unter `/api` und verlangen ein JWT (Ausnahmen: `/api/auth`, `/api/health`, `/api/share`, Mail-Inbound und der Etsy-Rückruf).
+Eine Übersicht der Bereiche steht in `backend/src/index.js`; die wichtigsten Präfixe:
 
-### System (via Glances)
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/system/stats` | GET | Alle System-Statistiken |
-| `/api/system/cpu` | GET | CPU Details |
-| `/api/system/memory` | GET | RAM Details |
-| `/api/system/disk` | GET | Disk Details |
-| `/api/system/network` | GET | Netzwerk Details |
-| `/api/system/sensors` | GET | Sensor-Daten (Temperatur) |
+| Präfix | Zweck |
+|--------|-------|
+| `/api/system`, `/api/servers`, `/api/metrics` | Flotte, Glances, Langzeitwerte |
+| `/api/docker` | Container, Compose, Images, Updates, Aufräumen |
+| `/api/services`, `/api/uptime`, `/api/status` | Dienste, Verfügbarkeit, Statusseite |
+| `/api/alerts`, `/api/maintenance` | Kanäle, Schwellen, Wartungsfenster, Morgenbericht |
+| `/api/proxmox`, `/api/pihole` | Proxmox, Pi-hole |
+| `/api/projekte`, `/api/geld`, `/api/time`, `/api/tasks` | Zentrale, Geld, Zeiterfassung, Aufgaben |
+| `/api/mail`, `/api/files`, `/api/shares` | Mail (JMAP), Dateien, Freigaben |
+| `/api/salenet`, `/api/portfolio`, `/api/etsy`, `/api/bots` | Business und Bots |
+| `/api/backup`, `/api/audit`, `/api/sso`, `/api/zugaenge` | Sicherung, Protokoll, Zugänge |
 
-### Docker
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/docker/info` | GET | Docker System-Info |
-| `/api/docker/containers` | GET | Alle Container |
-| `/api/docker/containers/:id/start` | POST | Container starten |
-| `/api/docker/containers/:id/stop` | POST | Container stoppen |
-| `/api/docker/containers/:id/restart` | POST | Container neustarten |
-| `/api/docker/containers/:id/logs` | GET | Container Logs |
-| `/api/docker/containers/:id/stats` | GET | Container Stats |
-| `/api/docker/containers/:id/details` | GET | Container Details |
-| `/api/docker/containers/:id/restart-policy` | PUT | Restart-Policy ändern |
-| `/api/docker/stats/all` | GET | Stats aller Container |
-| `/api/docker/images` | GET | Alle Images |
-| `/api/docker/images/:id` | DELETE | Image löschen |
-| `/api/docker/images/prune` | POST | Ungenutzte Images entfernen |
-| `/api/docker/volumes` | GET | Alle Volumes |
-| `/api/docker/volumes/:name` | DELETE | Volume löschen |
-| `/api/docker/volumes/prune` | POST | Ungenutzte Volumes entfernen |
-| `/api/docker/networks` | GET | Alle Netzwerke |
-| `/api/docker/ports` | GET | Port-Mappings |
-| `/api/docker/disk-usage` | GET | Disk-Usage Übersicht |
-| `/api/docker/system/prune` | POST | System Prune |
-| `/api/docker/compose/projects` | GET | Compose-Projekte |
-| `/api/docker/compose/:project/:action` | POST | Compose-Aktion ausführen |
-| `/api/docker/compose/:project/file` | GET | Compose-Datei lesen |
-| `/api/docker/compose/:project/file` | PUT | Compose-Datei bearbeiten |
-| `/api/docker/updates/check` | GET | Image-Updates prüfen |
-| `/api/docker/updates/pull/:id` | POST | Image-Update pullen |
+WebSocket: `/ws` (Live-Daten der Flotte), `/api/minecraft/console`.
 
-### Services
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/services` | GET | Alle Services |
-| `/api/services` | POST | Service hinzufügen |
-| `/api/services/:id` | PUT | Service aktualisieren |
-| `/api/services/:id` | DELETE | Service löschen |
-| `/api/services/:id/status` | GET | Service-Status |
-| `/api/services/override/:serviceId` | PUT | Service-Override setzen |
-
-### Favoriten
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/favorites` | GET | Alle Favoriten |
-| `/api/favorites` | POST | Favorit hinzufügen |
-| `/api/favorites/:serviceId` | DELETE | Favorit entfernen |
-
-### Server
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/servers` | GET | Alle Server |
-| `/api/servers` | POST | Server hinzufügen |
-| `/api/servers/:id` | PUT | Server aktualisieren |
-| `/api/servers/:id` | DELETE | Server löschen |
-
-### Uptime
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/uptime/summary` | GET | Uptime-Zusammenfassung |
-| `/api/uptime/timeline/:serviceId` | GET | Uptime-Timeline |
-| `/api/uptime/:serviceId` | GET | Uptime eines Services |
-
-### Mail
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/mail/session` | GET | JMAP-Session |
-| `/api/mail/jmap` | POST | JMAP-Proxy |
-| `/api/mail/upload` | POST | Anhang hochladen |
-| `/api/mail/download/:accountId/:blobId/:name` | GET | Anhang herunterladen |
-| `/api/mail/accounts` | GET | Mail-Accounts |
-| `/api/mail/accounts` | POST | Account hinzufügen |
-| `/api/mail/accounts/:id/activate` | PUT | Account aktivieren |
-| `/api/mail/accounts/:id` | DELETE | Account löschen |
-| `/api/mail/credentials` | GET/POST/DELETE | Legacy-Credentials |
-| `/api/mail/admin/accounts` | GET/POST | Admin: Accounts |
-| `/api/mail/admin/accounts/:username` | DELETE | Admin: Account löschen |
-| `/api/mail/admin/accounts/:username/password` | PUT | Admin: Passwort ändern |
-| `/api/mail/admin/domains` | GET | Admin: Domains |
-| `/api/mail/admin/dkim/:domain` | GET | Admin: DKIM-Einträge |
-| `/api/mail/inbound` | POST | Eingehende Mail (Webhook) |
-
-### Tracker
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/tracker/tasks` | GET | Alle Tasks |
-| `/api/tracker/tasks` | POST | Task erstellen |
-| `/api/tracker/tasks/:id` | PUT | Task aktualisieren |
-| `/api/tracker/tasks/:id` | DELETE | Task löschen |
-| `/api/tracker/tasks/:id/move` | PUT | Task verschieben |
-| `/api/tracker/tasks/:id/complete` | PUT | Task abschließen |
-| `/api/tracker/tasks/done` | DELETE | Erledigte Tasks löschen |
-| `/api/tracker/projects` | GET/POST | Projekte |
-| `/api/tracker/projects/:id` | PUT/DELETE | Projekt bearbeiten/löschen |
-| `/api/tracker/player` | GET | Spieler-Profil (XP, Level) |
-| `/api/tracker/player/goal` | PUT | Tagesziel setzen |
-| `/api/tracker/achievements` | GET | Achievements |
-| `/api/tracker/stats/today` | GET | Tages-Statistik |
-| `/api/tracker/stats/week` | GET | Wochen-Statistik |
-| `/api/tracker/stats/heatmap` | GET | Task-Heatmap |
-| `/api/tracker/stats/accuracy` | GET | Genauigkeits-Analyse |
-| `/api/tracker/notes` | GET/POST | Notizen |
-| `/api/tracker/notes/:id` | PUT/DELETE | Notiz bearbeiten/löschen |
-| `/api/tracker/categories` | GET | Kategorien |
-| `/api/tracker/backup/export` | GET | Daten exportieren |
-| `/api/tracker/backup/import` | POST | Daten importieren |
-
-### Portfolio
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/portfolio/dashboard` | GET | Dashboard-Übersicht |
-| `/api/portfolio/requests` | GET | Anfragen |
-| `/api/portfolio/invoices` | GET | Rechnungen |
-| `/api/portfolio/customers` | GET | Kunden |
-| `/api/portfolio/appointments` | GET | Termine |
-| `/api/portfolio/notifications` | GET/DELETE | Benachrichtigungen |
-| `/api/portfolio/notifications/:id/read` | PUT | Als gelesen markieren |
-
-### Alerts
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/alerts/channels` | GET/POST | Alert-Kanäle |
-| `/api/alerts/channels/:id` | PUT/DELETE | Kanal bearbeiten/löschen |
-| `/api/alerts/channels/:id/test` | POST | Test-Benachrichtigung senden |
-| `/api/alerts/history` | GET | Alert-Historie |
-
-### Speedtest
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/speedtest/latest` | GET | Letztes Ergebnis |
-| `/api/speedtest/history` | GET | Speedtest-Historie |
-| `/api/speedtest/run` | POST | Speedtest starten |
-| `/api/speedtest/status` | GET | Laufender Speedtest-Status |
-
-### Weitere Endpoints
-| Endpoint | Methode | Beschreibung |
-|----------|---------|--------------|
-| `/api/notes` | GET/POST | Notizen |
-| `/api/notes/:id` | PUT/DELETE | Notiz bearbeiten/löschen |
-| `/api/bookmarks` | GET/POST | Lesezeichen |
-| `/api/bookmarks/:id` | PUT/DELETE | Lesezeichen bearbeiten/löschen |
-| `/api/calendar` | GET/POST | Kalender-Einträge |
-| `/api/calendar/:id` | PUT/DELETE | Eintrag bearbeiten/löschen |
-| `/api/templates` | GET/POST | Container-Templates |
-| `/api/templates/:id` | DELETE | Template löschen |
-| `/api/templates/:id/deploy` | POST | Template deployen |
-| `/api/backup` | GET | Backup-Liste |
-| `/api/backup/status` | GET | Backup-Status |
-| `/api/backup/run` | POST | Backup erstellen |
-| `/api/audit` | GET | Audit-Logs |
-| `/api/health` | GET | Health-Check |
-
-### WebSocket
-| Endpoint | Beschreibung |
-|----------|--------------|
-| `ws://<host>/ws` | Echtzeit-Updates (System, Docker, Logs, Terminal) |
 
 ## Docker Services
 
@@ -467,6 +224,27 @@ npm run dev
 ```
 
 Frontend läuft auf `http://localhost:3000`, Backend auf `http://localhost:3001`.
+
+### Tests
+
+```bash
+cd backend && npm test                 # node:test (Datenbank, Alarme, Backup, Login-Sperre, …)
+cd frontend && npm run build           # enthält die Typprüfung
+cd frontend && npm run test:e2e        # Playwright gegen den gebauten Server (Backend ersetzt)
+```
+
+Lokal ohne heruntergeladenen Browser: `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium npm run test:e2e`.
+Die CI (`.github/workflows/ci.yml`) führt alles bei jedem Push aus.
+
+### Neue Tabellen / Schemaänderungen
+
+Neue Migration als `backend/src/db/migrations/NNN-name.js` (`version`, `name`, `up(db)`) anlegen und in `migrations/index.js` eintragen.
+Jede läuft genau einmal in einer Transaktion. Bestehende Migrationen nie ändern.
+
+### Pi-hole anbinden
+
+In der `.env` `PIHOLE_PASSWORD` (Passwort der Pi-hole-Oberfläche) setzen, optional `PIHOLE_URL`. Ohne Passwort bleibt die Kachel unsichtbar.
+
 
 ## Updates
 

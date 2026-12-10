@@ -348,8 +348,15 @@ export const getAllContainerStats = (serverId = 'local') => fetchApi(`/docker/st
 
 // Image Updates
 export const checkImageUpdates = (serverId = 'local') => fetchApi(`/docker/updates/check?serverId=${serverId}`);
-export const pullAndRecreate = (containerId: string, serverId = 'local') =>
-  fetchApi(`/docker/updates/pull/${containerId}?serverId=${serverId}`, { method: 'POST' });
+export interface UpdateErgebnis { success: boolean; newId: string; name: string; image: string; gesundheit: 'gesund' | 'laeuft' | 'gestoppt' }
+// Update-Assistent: Image holen, austauschen, auf Start/Health-Check warten, sonst zurückrollen.
+// Die Fehlermeldung des Servers bleibt erhalten („… alter Container wiederhergestellt").
+export async function pullAndRecreate(containerId: string, serverId = 'local'): Promise<UpdateErgebnis> {
+  const res = await authedFetch(`/docker/updates/pull/${containerId}?serverId=${serverId}`, { method: 'POST' });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((body as { error?: string }).error || `Fehler ${res.status}`);
+  return body as UpdateErgebnis;
+}
 
 // Alerts
 export const getAlertChannels = () => fetchApi('/alerts/channels');
@@ -815,3 +822,16 @@ export function shareUrl(token: string): string {
 export interface SsoTarget { id: string; name: string; beschreibung: string; url: string; konfiguriert: boolean }
 export const getSsoTargets = () => fetchApi<SsoTarget[]>('/sso/targets');
 export const createSsoLink = (id: string) => fetchApi<{ url: string }>(`/sso/${id}`, { method: 'POST' });
+
+// Pi-hole (Kachel „DNS-Schutz")
+export interface PiholeStand {
+  enabled: boolean;
+  blocking?: boolean; pausedUntil?: string | null;
+  total?: number; blocked?: number; percentBlocked?: number; cached?: number; forwarded?: number;
+  uniqueDomains?: number; clientsActive?: number; gravity?: number;
+  topBlocked?: { name: string; count: number }[];
+  topClients?: { name: string; ip: string; count: number }[];
+}
+export const getPihole = (neu = false) => fetchApi<PiholeStand>(`/pihole${neu ? '?neu=1' : ''}`);
+export const setPiholeBlocking = (enabled: boolean, minutes?: number) =>
+  fetchApi<PiholeStand>('/pihole/blocking', { method: 'POST', body: JSON.stringify({ enabled, minutes }) });

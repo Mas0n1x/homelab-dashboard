@@ -16,7 +16,6 @@ const { initDatabase } = await import('../src/services/database.js');
 const db = initDatabase();
 const geld = await import('../src/services/geld.js');
 const projekte = await import('../src/services/projekte.js');
-const eingang = await import('../src/services/posteingang.js');
 const morgen = await import('../src/services/morgenbericht.js');
 const { istRepoName } = await import('../src/services/github.js');
 
@@ -80,18 +79,6 @@ test('Fehlerzeilen werden gruppiert, Zahlen und Zeitstempel zählen nicht', () =
   assert.equal(g.length, 1);
   assert.equal(g[0].count, 2);
   assert.ok(g[0].last.startsWith('2026-11-28'));
-});
-
-test('Posteingang: zurückgestellt kommt wieder, Alarme lassen sich nicht erledigen', () => {
-  const zustaende = new Map([
-    ['a', { state: 'done' }],
-    ['b', { state: 'snoozed', until: '2026-11-29T00:00:00.000Z' }],
-    ['c', { state: 'snoozed', until: '2026-11-27T00:00:00.000Z' }],
-  ]);
-  const s = (ref) => eingang.zustandVon(ref, zustaende, new Set(['d']), jetzt.toISOString()).status;
-  assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map(s), ['erledigt', 'spaeter', 'offen', 'erledigt', 'offen']);
-  assert.throws(() => eingang.setzeZustand('alarm:x', 'erledigt'));
-  assert.throws(() => eingang.setzeZustand('x', 'spaeter', '2000-01-01'));
 });
 
 test('Morgenbericht geht einmal am Tag raus und erst nach erfolgreicher Zustellung', async () => {

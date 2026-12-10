@@ -7,10 +7,12 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Paperclip, Star, ChevronLeft, ChevronRight, Trash2, RefreshCw } from 'lucide-react';
+import { Paperclip, Star, ChevronLeft, ChevronRight, Trash2, RefreshCw, MailOpen, Mail as MailIcon } from 'lucide-react';
 import { clsx } from 'clsx';
 import { jmapCall } from '@/lib/api';
 import { useMailStore } from '@/stores/mailStore';
+import { useSnackStore } from '@/stores/snackStore';
+import { SwipeRow } from '@/components/ui/SwipeRow';
 import type { MailEmail, MailFolder } from '@/lib/types';
 
 interface EmailListProps {
@@ -61,12 +63,12 @@ export function EmailList({ folders }: EmailListProps) {
 
   // Mark as read
   const markReadMutation = useMutation({
-    mutationFn: async (emailId: string) => {
+    mutationFn: async ({ emailId, gelesen = true }: { emailId: string; gelesen?: boolean }) => {
       if (!email || !accountId) return;
       await jmapCall(email, [
         ['Email/set', {
           accountId,
-          update: { [emailId]: { 'keywords/$seen': true } },
+          update: { [emailId]: { 'keywords/$seen': gelesen ? true : null } },
         }, '0'],
       ]);
     },
@@ -96,6 +98,7 @@ export function EmailList({ folders }: EmailListProps) {
   });
 
   // Delete (move to trash)
+  const zeige = useSnackStore(st => st.zeige);
   const deleteMutation = useMutation({
     mutationFn: async (emailId: string) => {
       if (!email || !accountId) return;
@@ -116,18 +119,33 @@ export function EmailList({ folders }: EmailListProps) {
         }, '0'],
       ]);
     },
-    onSuccess: () => {
+    onSuccess: (_, emailId) => {
       queryClient.invalidateQueries({ queryKey: ['mail-emails'] });
       queryClient.invalidateQueries({ queryKey: ['mail-folders'] });
       queryClient.invalidateQueries({ queryKey: ['mail-overview'] });
       queryClient.invalidateQueries({ queryKey: ['mail-unread'] });
+      const original = data?.emails.find(e => e.id === emailId)?.mailboxIds;
+      const papierkorb = folders.find(f => f.role === 'trash');
+      if (!original || !papierkorb || !email || !accountId) return;
+      zeige('Mail in den Papierkorb verschoben', {
+        aktion: {
+          label: 'Rückgängig',
+          onClick: async () => {
+            await jmapCall(email, [['Email/set', { accountId, update: { [emailId]: { mailboxIds: { ...Object.fromEntries(Object.keys(original).map(k => [k, true])), [papierkorb.id]: null } } } }, '0']]);
+            queryClient.invalidateQueries({ queryKey: ['mail-emails'] });
+            queryClient.invalidateQueries({ queryKey: ['mail-folders'] });
+            queryClient.invalidateQueries({ queryKey: ['mail-overview'] });
+            queryClient.invalidateQueries({ queryKey: ['mail-unread'] });
+          },
+        },
+      });
     },
   });
 
   const handleClick = (emailItem: MailEmail) => {
     if (email) openEmail(emailItem.id, email);
     if (!emailItem.keywords?.['$seen']) {
-      markReadMutation.mutate(emailItem.id);
+      markReadMutation.mutate({ emailId: emailItem.id });
     }
   };
 
@@ -188,7 +206,7 @@ export function EmailList({ folders }: EmailListProps) {
         <button
           onClick={handleRefresh}
           disabled={isLoading}
-          className="btn-glass p-1.5 text-white/70 hover:text-white disabled:opacity-30 transition-all group"
+          className="btn-glass p-2.5 md:p-1.5 text-white/70 hover:text-white disabled:opacity-30 transition-all group"
           title="Aktualisieren"
         >
           <RefreshCw className={clsx('w-4 h-4', isLoading && 'animate-spin')} />
@@ -201,50 +219,66 @@ export function EmailList({ folders }: EmailListProps) {
           const isFlagged = !!item.keywords?.['$flagged'];
 
           return (
-            <div
+            <SwipeRow
               key={item.id}
               onClick={() => handleClick(item)}
-              className={clsx(
-                'flex items-center gap-3 px-4 py-3 cursor-pointer transition-all hover:bg-white/[0.04]',
-                !isRead && 'bg-white/[0.02]'
-              )}
+              rechts={{
+                label: isRead ? 'Ungelesen' : 'Gelesen',
+                icon: isRead ? <MailIcon className="w-5 h-5" /> : <MailOpen className="w-5 h-5" />,
+                farbe: 'rgb(79 70 229)',
+                onTrigger: () => markReadMutation.mutate({ emailId: item.id, gelesen: !isRead }),
+              }}
+              links={{
+                label: 'Löschen', icon: <Trash2 className="w-5 h-5" />, farbe: 'rgb(220 38 38)',
+                onTrigger: () => deleteMutation.mutate(item.id),
+              }}
+              className="cursor-pointer"
             >
-              {/* Unread indicator */}
-              <div className="w-2 shrink-0">
-                {!isRead && <div className="w-2 h-2 rounded-full bg-indigo-400" />}
-              </div>
-
-              {/* Content */}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-0.5">
-                  <span className={clsx('text-sm truncate', !isRead ? 'font-semibold' : 'text-white/70')}>
-                    {formatSender(item.from)}
-                  </span>
-                  <span className="text-[11px] text-white/50 shrink-0">{formatDate(item.receivedAt)}</span>
+              <div
+                className={clsx(
+                  'flex items-center gap-2 pl-3 pr-1 md:px-4 py-3 transition-colors hover:bg-white/[0.04] active:bg-white/[0.06]',
+                  !isRead && 'bg-white/[0.02]'
+                )}
+              >
+                {/* Unread indicator */}
+                <div className="w-2 shrink-0">
+                  {!isRead && <div className="w-2 h-2 rounded-full bg-indigo-400" />}
                 </div>
-                <p className={clsx('text-sm truncate', !isRead ? 'text-white/90' : 'text-white/70')}>
-                  {item.subject || '(Kein Betreff)'}
-                </p>
-                <p className="text-xs text-white/50 truncate mt-0.5">{item.preview}</p>
-              </div>
 
-              {/* Icons */}
-              <div className="flex items-center gap-1 shrink-0">
-                {item.hasAttachment && <Paperclip className="w-3.5 h-3.5 text-white/50" />}
-                <button
-                  onClick={(e) => { e.stopPropagation(); toggleFlagMutation.mutate({ emailId: item.id, flagged: isFlagged }); }}
-                  className="p-1 rounded hover:bg-white/10"
-                >
-                  <Star className={clsx('w-3.5 h-3.5', isFlagged ? 'text-yellow-400 fill-yellow-400' : 'text-white/50')} />
-                </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(item.id); }}
-                  className="p-1 rounded hover:bg-white/10 text-white/50 hover:text-red-400"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                {/* Content */}
+                <div className="flex-1 min-w-0 pl-1">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className={clsx('text-sm truncate', !isRead ? 'font-semibold' : 'text-white/70')}>
+                      {formatSender(item.from)}
+                    </span>
+                    <span className="text-[11px] text-white/50 shrink-0 ml-auto md:ml-0">{formatDate(item.receivedAt)}</span>
+                  </div>
+                  <p className={clsx('text-sm truncate', !isRead ? 'text-white/90' : 'text-white/70')}>
+                    {item.subject || '(Kein Betreff)'}
+                  </p>
+                  <p className="text-xs text-white/50 line-clamp-2 md:line-clamp-1 mt-0.5">{item.preview}</p>
+                </div>
+
+                {/* Icons: mobil nur Stern (Löschen per Wischen), große Tippfläche */}
+                <div className="flex items-center shrink-0">
+                  {item.hasAttachment && <Paperclip className="w-3.5 h-3.5 text-white/50 mr-1" />}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); toggleFlagMutation.mutate({ emailId: item.id, flagged: isFlagged }); }}
+                    aria-label={isFlagged ? 'Markierung entfernen' : 'Markieren'}
+                    className="w-11 h-11 md:w-8 md:h-8 flex items-center justify-center rounded-lg hover:bg-white/10 active:bg-white/10"
+                  >
+                    <Star className={clsx('w-4 h-4', isFlagged ? 'text-yellow-400 fill-yellow-400' : 'text-white/50')} />
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(item.id); }}
+                    aria-label="Löschen"
+                    className="hidden md:flex w-8 h-8 items-center justify-center rounded-lg hover:bg-white/10 text-white/50 hover:text-red-400"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
-            </div>
+            </SwipeRow>
           );
         })}
       </div>
@@ -257,14 +291,14 @@ export function EmailList({ folders }: EmailListProps) {
             <button
               onClick={() => setPosition(Math.max(0, position - limit))}
               disabled={position === 0}
-              className="btn-glass p-1.5 disabled:opacity-30"
+              className="btn-glass p-2.5 md:p-1.5 disabled:opacity-30"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
               onClick={() => setPosition(position + limit)}
               disabled={position + limit >= total}
-              className="btn-glass p-1.5 disabled:opacity-30"
+              className="btn-glass p-2.5 md:p-1.5 disabled:opacity-30"
             >
               <ChevronRight className="w-4 h-4" />
             </button>

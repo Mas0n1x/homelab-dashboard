@@ -8,9 +8,11 @@
 import { useState } from 'react';
 import { zahl } from '@/lib/formatters';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Reply, ReplyAll, Forward, Trash2, Paperclip, Download, ImageOff, Loader2 } from 'lucide-react';
+import { ArrowLeft, Reply, ReplyAll, Forward, Trash2, Paperclip, Download, ImageOff, Loader2, MailX, ChevronDown } from 'lucide-react';
+import { clsx } from 'clsx';
 import { jmapCall, downloadMailAttachment } from '@/lib/api';
 import { useMailStore } from '@/stores/mailStore';
+import { useSnackStore } from '@/stores/snackStore';
 import type { MailEmail, MailFolder } from '@/lib/types';
 
 interface EmailReaderProps {
@@ -29,6 +31,9 @@ export function EmailReader({ folders }: EmailReaderProps) {
   // Nachgeladene Inhalte verraten dem Absender, dass und wo die Mail geöffnet
   // wurde. Deshalb je Mail erst auf Klick.
   const [bilderFuer, setBilderFuer] = useState<string | null>(null);
+  // Mobil sind An/CC/Datum eingeklappt — der Absender reicht fast immer.
+  const [details, setDetails] = useState(false);
+  const zeige = useSnackStore(st => st.zeige);
 
   const anhang = useMutation({
     mutationFn: (att: { blobId: string; name?: string | null }) =>
@@ -78,9 +83,43 @@ export function EmailReader({ folders }: EmailReaderProps) {
       ]);
     },
     onSuccess: () => {
+      const mail = emailData;
+      const papierkorb = folders.find(f => f.role === 'trash');
+      setSelectedEmailId(null);
+      const neuLaden = () => {
+        queryClient.invalidateQueries({ queryKey: ['mail-emails'] });
+        queryClient.invalidateQueries({ queryKey: ['mail-unified'] });
+        queryClient.invalidateQueries({ queryKey: ['mail-folders'] });
+        queryClient.invalidateQueries({ queryKey: ['mail-overview'] });
+        queryClient.invalidateQueries({ queryKey: ['mail-unread'] });
+      };
+      neuLaden();
+      if (!mail || !papierkorb || !email || !accountId) return;
+      zeige('Mail in den Papierkorb verschoben', {
+        aktion: {
+          label: 'Rückgängig',
+          onClick: async () => {
+            const zurueck: Record<string, boolean | null> = Object.fromEntries(Object.keys(mail.mailboxIds).map(k => [k, true]));
+            zurueck[papierkorb.id] = null;
+            await jmapCall(email, [['Email/set', { accountId, update: { [mail.id]: { mailboxIds: zurueck } } }, '0']]);
+            neuLaden();
+          },
+        },
+      });
+    },
+  });
+
+  const ungelesen = useMutation({
+    mutationFn: async () => {
+      if (!email || !accountId || !emailData) return;
+      await jmapCall(email, [['Email/set', { accountId, update: { [emailData.id]: { 'keywords/$seen': null } } }, '0']]);
+    },
+    onSuccess: () => {
       setSelectedEmailId(null);
       queryClient.invalidateQueries({ queryKey: ['mail-emails'] });
-      queryClient.invalidateQueries({ queryKey: ['mail-folders'] });
+      queryClient.invalidateQueries({ queryKey: ['mail-unified'] });
+      queryClient.invalidateQueries({ queryKey: ['mail-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['mail-unread'] });
     },
   });
 
@@ -142,55 +181,91 @@ export function EmailReader({ folders }: EmailReaderProps) {
   const richtlinie = `default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: blob: cid:${bilderErlaubt ? ' https: http:' : ''}`;
 
   return (
-    <div className="space-y-3">
-      {/* Back button + Actions */}
+    <div className="space-y-3 pb-16 md:pb-0">
+      {/* Zurück + Aktionen. Mobil: Zurück oben, Aktionen als feste Leiste über der Navigation. */}
       <div className="flex items-center gap-2 flex-wrap">
         <button
           onClick={() => setSelectedEmailId(null)}
-          className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5"
+          className="btn-glass py-2.5 md:py-1.5 px-4 md:px-3 text-sm md:text-xs flex items-center gap-1.5"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Zurück
+          <ArrowLeft className="w-4 h-4 md:w-3.5 md:h-3.5" /> Zurück
         </button>
         <div className="flex-1" />
-        <button onClick={() => handleReply('reply')} className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5">
-          <Reply className="w-3.5 h-3.5" /> Antworten
-        </button>
-        <button onClick={() => handleReply('replyAll')} className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5">
-          <ReplyAll className="w-3.5 h-3.5" /> Allen
-        </button>
-        <button onClick={() => handleReply('forward')} className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5">
-          <Forward className="w-3.5 h-3.5" /> Weiterleiten
-        </button>
-        <button
-          onClick={() => deleteMutation.mutate()}
-          disabled={deleteMutation.isPending}
-          className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5 hover:text-red-400"
-        >
-          <Trash2 className="w-3.5 h-3.5" /> Löschen
-        </button>
+        <div className="hidden md:flex items-center gap-2">
+          <button onClick={() => handleReply('reply')} className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5">
+            <Reply className="w-3.5 h-3.5" /> Antworten
+          </button>
+          <button onClick={() => handleReply('replyAll')} className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5">
+            <ReplyAll className="w-3.5 h-3.5" /> Allen
+          </button>
+          <button onClick={() => handleReply('forward')} className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5">
+            <Forward className="w-3.5 h-3.5" /> Weiterleiten
+          </button>
+          <button onClick={() => ungelesen.mutate()} disabled={ungelesen.isPending} className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5">
+            <MailX className="w-3.5 h-3.5" /> Ungelesen
+          </button>
+          <button
+            onClick={() => deleteMutation.mutate()}
+            disabled={deleteMutation.isPending}
+            className="btn-glass py-1.5 px-3 text-xs flex items-center gap-1.5 hover:text-red-400"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Löschen
+          </button>
+        </div>
+      </div>
+
+      <div className="md:hidden fixed inset-x-0 z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] border-t border-white/[0.08]">
+        <div className="absolute inset-0 sidebar-glass" />
+        <div className="relative grid grid-cols-5">
+          {([
+            { label: 'Antworten', icon: Reply, onClick: () => handleReply('reply') },
+            { label: 'Allen', icon: ReplyAll, onClick: () => handleReply('replyAll') },
+            { label: 'Weiter', icon: Forward, onClick: () => handleReply('forward') },
+            { label: 'Ungelesen', icon: MailX, onClick: () => ungelesen.mutate() },
+            { label: 'Löschen', icon: Trash2, onClick: () => deleteMutation.mutate(), rot: true },
+          ] as const).map(({ label, icon: Icon, onClick, ...rest }) => (
+            <button
+              key={label}
+              onClick={onClick}
+              className={clsx('flex flex-col items-center justify-center gap-0.5 min-h-[52px] py-1.5 active:bg-white/[0.06]', 'rot' in rest ? 'text-red-300' : 'text-white/75')}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="text-[10px] font-medium">{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Header */}
       <div className="glass-card p-4">
-        <h2 className="text-lg font-semibold mb-3">{emailData.subject || '(Kein Betreff)'}</h2>
+        <h2 className="text-base md:text-lg font-semibold mb-3 break-words">{emailData.subject || '(Kein Betreff)'}</h2>
         <div className="space-y-1 text-sm">
           <div className="flex gap-2">
             <span className="text-white/55 w-12 shrink-0">Von:</span>
-            <span className="text-white/80">{emailData.from?.map(formatAddress).join(', ') || 'Unbekannt'}</span>
+            <span className="text-white/80 min-w-0 break-words">{emailData.from?.map(formatAddress).join(', ') || 'Unbekannt'}</span>
           </div>
-          <div className="flex gap-2">
-            <span className="text-white/55 w-12 shrink-0">An:</span>
-            <span className="text-white/70">{emailData.to?.map(formatAddress).join(', ')}</span>
-          </div>
-          {emailData.cc?.length > 0 && (
+          <div className={clsx('space-y-1', !details && 'hidden md:block')}>
             <div className="flex gap-2">
-              <span className="text-white/55 w-12 shrink-0">CC:</span>
-              <span className="text-white/70">{emailData.cc.map(formatAddress).join(', ')}</span>
+              <span className="text-white/55 w-12 shrink-0">An:</span>
+              <span className="text-white/70 min-w-0 break-words">{emailData.to?.map(formatAddress).join(', ')}</span>
             </div>
-          )}
-          <div className="flex gap-2">
+            {emailData.cc?.length > 0 && (
+              <div className="flex gap-2">
+                <span className="text-white/55 w-12 shrink-0">CC:</span>
+                <span className="text-white/70 min-w-0 break-words">{emailData.cc.map(formatAddress).join(', ')}</span>
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2 items-center">
             <span className="text-white/55 w-12 shrink-0">Datum:</span>
             <span className="text-white/70">{formatDate(emailData.receivedAt)}</span>
+            <button
+              onClick={() => setDetails(d => !d)}
+              className="md:hidden ml-auto flex items-center gap-1 text-xs text-white/55 min-h-[36px] px-2 -my-1.5 rounded-lg active:bg-white/[0.06]"
+              aria-expanded={details}
+            >
+              Details <ChevronDown className={clsx('w-3.5 h-3.5 transition-transform', details && 'rotate-180')} />
+            </button>
           </div>
         </div>
       </div>
@@ -208,15 +283,18 @@ export function EmailReader({ folders }: EmailReaderProps) {
         {htmlContent ? (
           <iframe
             key={`${selectedEmailId}-${bilderErlaubt}`}
-            srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${richtlinie}"><meta name="referrer" content="no-referrer"><style>*{color:#e0e0e0!important;background-color:transparent!important;border-color:#333!important;}body{font-family:system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;margin:0;padding:0;background:#0d0d1a!important;}a,a *{color:#818cf8!important;}img{max-width:100%;height:auto;}blockquote{border-left:3px solid #444!important;margin:8px 0;padding:0 12px;}blockquote,blockquote *{color:#999!important;}table{border-collapse:collapse;}td,th{padding:4px 8px;}</style></head><body>${sanitizeHtml(htmlContent)}</body></html>`}
+            srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${richtlinie}"><meta name="referrer" content="no-referrer"><style>*{color:#e0e0e0!important;background-color:transparent!important;border-color:#333!important;}body{font-family:system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;margin:0;padding:0;background:#0d0d1a!important;}a,a *{color:#818cf8!important;}img{max-width:100%!important;height:auto!important;}body{overflow-wrap:anywhere;word-break:break-word;}pre,code{white-space:pre-wrap;}table{max-width:100%!important;}blockquote{border-left:3px solid #444!important;margin:8px 0;padding:0 12px;}blockquote,blockquote *{color:#999!important;}table{border-collapse:collapse;}td,th{padding:4px 8px;}</style></head><body>${sanitizeHtml(htmlContent)}</body></html>`}
             sandbox="allow-same-origin"
             className="w-full border-0 min-h-[200px] rounded-lg"
             style={{ colorScheme: 'dark', background: '#0d0d1a' }}
             onLoad={(e) => {
+              // Höhe nachführen, auch wenn Bilder später laden oder sich die Breite ändert (Drehen).
               const iframe = e.target as HTMLIFrameElement;
-              if (iframe.contentDocument?.body) {
-                iframe.style.height = iframe.contentDocument.body.scrollHeight + 20 + 'px';
-              }
+              const body = iframe.contentDocument?.body;
+              if (!body) return;
+              const setzeHoehe = () => { iframe.style.height = body.scrollHeight + 20 + 'px'; };
+              setzeHoehe();
+              if (typeof ResizeObserver !== 'undefined') new ResizeObserver(setzeHoehe).observe(body);
             }}
           />
         ) : textContent ? (
@@ -240,7 +318,7 @@ export function EmailReader({ folders }: EmailReaderProps) {
                 key={att.partId}
                 onClick={() => anhang.mutate(att)}
                 disabled={!email || !accountId || anhang.isPending}
-                className="w-full text-left flex items-center gap-2 p-2 rounded-lg bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.06] transition-all text-sm disabled:opacity-60"
+                className="w-full text-left flex items-center gap-2 p-3 md:p-2 min-h-[44px] rounded-lg bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.06] transition-all text-sm disabled:opacity-60"
               >
                 {anhang.isPending && anhang.variables?.blobId === att.blobId
                   ? <Loader2 className="w-4 h-4 text-white/55 shrink-0 animate-spin" />

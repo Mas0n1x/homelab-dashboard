@@ -6,6 +6,8 @@
 'use client';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { SwipeRow } from '@/components/ui/SwipeRow';
 import { clsx } from 'clsx';
 import {
   Check, CalendarDays, Folder, Pencil, Trash2, GripVertical,
@@ -29,6 +31,8 @@ interface TaskCardProps {
   onMove?: (direction: -1 | 1) => void;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  /** Wischgesten (Erledigt/Löschen). In der Board-Ansicht aus: dort wird waagerecht zwischen Spalten gescrollt. */
+  swipe?: boolean;
   draggable?: boolean;
   dragging?: boolean;
   onDragStart?: (e: React.DragEvent) => void;
@@ -54,6 +58,7 @@ export function TaskCard({
   onMove,
   canMoveUp = false,
   canMoveDown = false,
+  swipe = true,
   draggable = false,
   dragging = false,
   onDragStart,
@@ -111,6 +116,17 @@ export function TaskCard({
   ];
 
   return (
+    <SwipeRow
+      className="rounded-xl"
+      aus={!swipe}
+      rechts={{
+        label: done ? 'Öffnen' : 'Erledigt',
+        icon: done ? <RotateCcw className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />,
+        farbe: done ? 'rgb(79 70 229)' : 'rgb(5 150 105)',
+        onTrigger: () => onStatusChange(done ? 'open' : 'done'),
+      }}
+      links={{ label: 'Löschen', icon: <Trash2 className="w-5 h-5" />, farbe: 'rgb(220 38 38)', onTrigger: onDelete }}
+    >
     <div
       draggable={draggable}
       onDragStart={onDragStart}
@@ -134,7 +150,7 @@ export function TaskCard({
           onClick={() => onStatusChange(done ? 'open' : 'done')}
           title={done ? 'Wieder öffnen' : 'Als erledigt markieren'}
           aria-label={done ? 'Wieder öffnen' : 'Als erledigt markieren'}
-          className="-m-1.5 p-1.5 flex-shrink-0"
+          className="-m-3 p-3 md:-m-1.5 md:p-1.5 flex-shrink-0"
         >
           <span
             className={clsx(
@@ -247,7 +263,7 @@ export function TaskCard({
             title={laeuft ? 'Uhr stoppen' : 'Uhr auf dieser Aufgabe starten'}
             aria-label={laeuft ? 'Uhr stoppen' : 'Uhr starten'}
             className={clsx(
-              'flex-shrink-0 -m-1 p-1 rounded-lg transition-colors',
+              'flex-shrink-0 -m-2.5 p-2.5 md:-m-1 md:p-1 rounded-lg transition-colors',
               laeuft
                 ? 'text-red-300 hover:bg-red-500/12'
                 : 'text-white/50 hover:text-accent-light hover:bg-accent/10',
@@ -302,25 +318,28 @@ export function TaskCard({
         <button
           onClick={() => setMenuOpen(true)}
           aria-label="Aktionen"
-          className="md:hidden -m-1 p-1 rounded-lg text-white/50 active:bg-white/[0.08] flex-shrink-0"
+          className="md:hidden -m-2.5 p-2.5 rounded-lg text-white/50 active:bg-white/[0.08] flex-shrink-0"
         >
           <MoreHorizontal className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Aktionsmenü (nur mobil) */}
-      {menuOpen && (
-        <div className="md:hidden">
-          <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-          <div className="absolute right-2 top-2 z-50 w-52 py-1 rounded-2xl bg-[#0d1017] border border-white/[0.1] shadow-2xl shadow-black/60">
+      {/* Aktionsmenü (nur mobil) als Bottom-Sheet — im Portal, damit weder Wischgeste
+          noch abgerundete Karte es beschneiden. */}
+      {menuOpen && typeof document !== 'undefined' && createPortal(
+        <div className="md:hidden fixed inset-0 z-[80]" role="dialog" aria-label="Aktionen">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-white/[0.1] bg-[#0d1017] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="mx-auto mt-2.5 mb-1 h-1 w-10 rounded-full bg-white/20" />
+            <p className="px-5 pt-1 pb-2 text-[13px] text-white/50 truncate">{task.title}</p>
             {menuItems.map(item => (
               <button
                 key={item.label}
                 disabled={item.disabled}
                 onClick={() => { setMenuOpen(false); item.onClick(); }}
                 className={clsx(
-                  'w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] text-left transition-colors disabled:opacity-25',
-                  item.tone === 'danger' ? 'text-red-300 active:bg-red-500/10' : 'text-white/75 active:bg-white/[0.06]'
+                  'w-full flex items-center gap-3 px-5 min-h-[52px] text-[15px] text-left transition-colors disabled:opacity-25',
+                  item.tone === 'danger' ? 'text-red-300 active:bg-red-500/10' : 'text-white/80 active:bg-white/[0.06]'
                 )}
               >
                 <span className="flex-shrink-0 opacity-70">{item.icon}</span>
@@ -328,9 +347,11 @@ export function TaskCard({
               </button>
             ))}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
+    </SwipeRow>
   );
 }
 

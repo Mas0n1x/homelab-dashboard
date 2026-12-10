@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { Background } from './Background';
+import { SnackHost } from '@/components/ui/SnackHost';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -49,10 +50,12 @@ export function AppShell({ children, connected }: AppShellProps) {
         style={{ marginLeft: 'var(--sidebar-width, 0px)' }}
       >
         <TopBar connected={connected} />
-        <main className="px-4 lg:px-6 py-5 pb-24 md:pb-6 min-h-[calc(100vh-3.5rem)] overflow-x-hidden">
+        <main className="px-4 lg:px-6 py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6 min-h-[calc(100dvh-3.5rem)] overflow-x-hidden">
           {children}
         </main>
       </div>
+
+      <SnackHost />
 
       {/* CSS variable for sidebar width */}
       <style jsx global>{`

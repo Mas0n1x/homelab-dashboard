@@ -5,7 +5,7 @@
  */
 // Einmal am Morgen: Einnahmen, Offenes, Termine, Aufgaben und Probleme.
 import { getDb } from './database.js';
-import { posteingang, leerePosteingangCache } from './posteingang.js';
+import { offenes, leereOffenesCache } from './offenes.js';
 import { sammlePosten } from './geld.js';
 import * as portfolio from './portfolio.js';
 import { sendWebhook } from './alerting/senden.js';
@@ -56,9 +56,8 @@ export async function baueBericht(userId, jetzt = new Date()) {
   const gestern = ortszeit(new Date(jetzt.getTime() - 86400000)).datum;
   const abschnitte = [];
 
-  leerePosteingangCache();
-  const { items, fehler } = await posteingang(userId);
-  const offen = items.filter((i) => i.status === 'offen');
+  leereOffenesCache();
+  const { items: offen, fehler } = await offenes(userId);
 
   const probleme = offen.filter((i) => i.art === 'alarm').map((i) => i.titel);
   abschnitte.push(probleme.length ? `**⚠️ Probleme**\n${zeilen(probleme)}` : '**✅ Infrastruktur** ohne Auffälligkeiten');
@@ -75,7 +74,7 @@ export async function baueBericht(userId, jetzt = new Date()) {
   const gruppen = Object.entries(NAMEN)
     .map(([art, [ein, viele]]) => { const n = offen.filter((i) => i.art === art).length; return n ? `${n} ${n === 1 ? ein : viele}` : null; })
     .filter(Boolean);
-  if (gruppen.length) abschnitte.push(`**📥 Offen im Posteingang**\n${zeilen(gruppen, 10)}`);
+  if (gruppen.length) abschnitte.push(`**📥 Offen**\n${zeilen(gruppen, 10)}`);
 
   const termine = db.prepare('SELECT title, time FROM calendar_events WHERE date = ? ORDER BY time').all(datum)
     .map((t) => `${t.time ? `${t.time} ` : ''}${t.title}`);

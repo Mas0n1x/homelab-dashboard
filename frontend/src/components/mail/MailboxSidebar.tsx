@@ -167,7 +167,7 @@ export function MailboxSidebar({ overview, onAddAccount, layout = 'sidebar' }: P
                   key={f.id}
                   onClick={() => activeAccountEmail && selectFolder(activeAccountEmail, f.id)}
                   className={clsx(
-                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] border transition-colors flex-shrink-0',
+                    'flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-[12px] border transition-colors flex-shrink-0',
                     active
                       ? 'bg-white/[0.07] border-white/[0.1] text-white'
                       : 'bg-transparent border-white/[0.05] text-white/60',

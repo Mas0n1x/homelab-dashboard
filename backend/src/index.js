@@ -38,8 +38,8 @@ import businessRoutes from './routes/business.js';
 import proxmoxRoutes from './routes/proxmox.js';
 import statusRoutes from './routes/status.js';
 import geldRoutes from './routes/geld.js';
+import piholeRoutes from './routes/pihole.js';
 import projekteRoutes from './routes/projekte.js';
-import posteingangRoutes from './routes/posteingang.js';
 import timeRoutes from './routes/time.js';
 import etsyRoutes, { createEtsyCallback } from './routes/etsy.js';
 import metricsRoutes from './routes/metrics.js';
@@ -77,6 +77,8 @@ serverManager.init();
 const corsOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map(s => s.trim()).filter(Boolean)
   : false;
+app.disable('x-powered-by');
+app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
 app.use(cors({ origin: corsOrigins, credentials: true }));
 
 // Bot-Webhook-Passthrough (öffentlich, HMAC wird in der Bot-Runtime geprüft) — MUSS vor
@@ -127,8 +129,8 @@ app.use('/api/business', businessRoutes);
 app.use('/api/proxmox', proxmoxRoutes);
 app.use('/api/status', statusRoutes);
 app.use('/api/geld', geldRoutes);
+app.use('/api/pihole', piholeRoutes);
 app.use('/api/projekte', projekteRoutes);
-app.use('/api/posteingang', posteingangRoutes);
 app.use('/api/time', timeRoutes);
 app.use('/api/etsy', etsyRoutes);
 app.use('/api/uptime', uptimeRoutes);

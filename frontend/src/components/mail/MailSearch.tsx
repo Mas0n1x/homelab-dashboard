@@ -41,12 +41,12 @@ export function MailSearch() {
         value={input}
         onChange={(e) => setInput(e.target.value)}
         placeholder="E-Mails durchsuchen..."
-        className="glass-input w-full pl-10 pr-9 py-2 text-sm"
+        className="glass-input w-full pl-10 pr-11 py-3 md:py-2 text-sm" enterKeyHint="search" autoCapitalize="none" autoCorrect="off"
       />
       {input && (
         <button
           onClick={handleClear}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-white/10"
+          aria-label="Suche leeren" className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 md:w-7 md:h-7 flex items-center justify-center rounded hover:bg-white/10"
         >
           <X className="w-3.5 h-3.5 text-white/55" />
         </button>

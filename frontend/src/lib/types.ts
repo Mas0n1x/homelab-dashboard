@@ -150,6 +150,8 @@ export interface ServiceStatusEntry {
   timeline: { date: string; uptime: number | null; checks: number }[]
   /** Grund, falls sich der Dienst gerade nicht prüfen lässt (dann weder online noch offline). */
   unchecked?: string
+  /** Läuft ein Wartungsfenster für den Server, ist „offline" geplant. */
+  wartung?: { until: string; reason: string } | null
 }
 
 export interface PortfolioData {
@@ -702,7 +704,7 @@ export interface FleetChange {
 
 export interface StatusBoard {
   groups: StatusGroup[]
-  summary: { up: number; down: number; unknown?: number; total: number; servers: number }
+  summary: { up: number; down: number; maintenance?: number; unknown?: number; total: number; servers: number }
   generatedAt: string
 }
 

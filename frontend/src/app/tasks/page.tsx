@@ -444,6 +444,7 @@ export default function TasksPage() {
                 onMove={manualOrder ? dir => moveWithin(list, i, dir) : undefined}
                 canMoveUp={i > 0}
                 canMoveDown={i < list.length - 1}
+                swipe={view === 'list'}
                 draggable={dragEnabled && !!status}
                 dragging={dragId === task.id}
                 onDragStart={e => {
@@ -535,7 +536,7 @@ export default function TasksPage() {
             key={b.id}
             onClick={() => setSection(b.id)}
             className={clsx(
-              'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13px] transition-colors',
+              'flex items-center gap-1.5 px-3.5 py-2.5 md:py-2 rounded-lg text-[13px] transition-colors',
               section === b.id ? 'bg-white/[0.08] text-white' : 'text-white/55 hover:text-white/75',
             )}
           >
@@ -556,6 +557,7 @@ export default function TasksPage() {
           <div className="flex items-center gap-2">
             <input
               className="glass-input flex-1 min-w-0"
+              enterKeyHint="done"
               placeholder="Neue Aufgabe hinzufügen..."
               value={quick}
               onChange={e => setQuick(e.target.value)}
@@ -564,8 +566,9 @@ export default function TasksPage() {
             <button
               onClick={quickAdd}
               disabled={!quick.trim() || createMutation.isPending}
-              className="btn-primary disabled:opacity-30 flex-shrink-0 flex items-center gap-1.5 px-3 sm:px-4"
+              className="btn-primary disabled:opacity-30 flex-shrink-0 flex items-center justify-center gap-1.5 px-3 sm:px-4 min-h-[44px] min-w-[44px]"
               title="Aufgabe anlegen"
+              aria-label="Aufgabe anlegen"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Anlegen</span>
@@ -602,7 +605,7 @@ export default function TasksPage() {
                       key={chip.id}
                       onClick={() => setQuickFilter(chip.id)}
                       className={clsx(
-                        'flex-shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] transition-colors',
+                        'flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] transition-colors',
                         active
                           ? CHIP_STYLES[chip.id]
                           : 'bg-white/[0.02] border-white/[0.06] text-white/55 hover:text-white/70 hover:border-white/[0.12]'

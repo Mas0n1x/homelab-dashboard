@@ -18,10 +18,8 @@ import {
   Bot,
   KeyRound,
   Bell,
-  Menu, X, Inbox, FolderKanban, Euro,
+  Menu, X, FolderKanban, Euro,
 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { getPosteingang } from '@/lib/zentrale';
 import { clsx } from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useServerStore } from '@/stores/serverStore';
@@ -54,7 +52,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Zentrale',
     items: [
-      { href: '/posteingang', label: 'Posteingang', icon: <Inbox className="w-4 h-4" /> },
       { href: '/projekte', label: 'Projekte', icon: <FolderKanban className="w-4 h-4" /> },
       { href: '/geld', label: 'Geld', icon: <Euro className="w-4 h-4" /> },
     ],
@@ -96,9 +93,8 @@ function useNavBadges() {
   const { total: unreadMail } = useMailUnread();
   const { data } = useAttention();
   const alarme = data ? data.counts.critical + data.counts.warning : 0;
-  const { data: eingang } = useQuery({ queryKey: ['posteingang'], queryFn: () => getPosteingang(), refetchInterval: 300000, staleTime: 60000 });
   return (href: string): number | undefined =>
-    href === '/posteingang' ? eingang?.offen : href === '/mail' ? unreadMail : href === '/alerts' ? alarme : undefined;
+    href === '/mail' ? unreadMail : href === '/alerts' ? alarme : undefined;
 }
 
 export function Sidebar() {
@@ -425,13 +421,13 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
     }
   }, [menuOpen]);
 
-  // Die vier Ziele, die im Alltag am häufigsten gebraucht werden. Status und
-  // Terminal sind über das Menü einen Tipp entfernt.
+  // Die vier Ziele, die im Alltag am häufigsten gebraucht werden (plus Menü = fünf
+  // gleich breite Spalten). Status und Terminal sind über das Menü einen Tipp entfernt.
   const MOBILE_NAV: { href: string; label: string; icon: React.ReactNode; badge?: number }[] = [
     { href: '/', label: 'Fleet', icon: <LayoutDashboard className="w-5 h-5" /> },
-    { href: '/posteingang', label: 'Eingang', icon: <Inbox className="w-5 h-5" /> },
     { href: '/tasks', label: 'Aufgaben', icon: <ListChecks className="w-5 h-5" /> },
     { href: '/mail', label: 'Mail', icon: <Mail className="w-5 h-5" />, badge: unread },
+    { href: '/alerts', label: 'Alarme', icon: <Bell className="w-5 h-5" />, badge: badgeFor('/alerts') },
   ];
 
   const linkCls = (active: boolean) => clsx(

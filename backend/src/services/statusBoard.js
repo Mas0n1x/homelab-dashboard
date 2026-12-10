@@ -8,6 +8,7 @@ import serverManager from './serverManager.js';
 import { summenSeit, tageSeit, letztePruefungen } from './uptimeRollup.js';
 import { getDiscoverySnapshot } from './discovery.js';
 import { getVanishedServices, getFirstSeenMap } from './serviceRegistry.js';
+import { maintenanceFor } from './alerting/einstellungen.js';
 
 // Ein Dienst gilt als „neu", solange er weniger als so lange bekannt ist.
 const NEW_FOR_HOURS = 24;
@@ -80,7 +81,7 @@ export function buildStatusBoard(days = 30) {
   };
 
   const groups = [];
-  let up = 0, down = 0, unknown = 0, total = 0;
+  let up = 0, down = 0, maintenance = 0, unknown = 0, total = 0;
 
   for (const server of servers) {
     const snapshot = getDiscoverySnapshot(server.id);
@@ -95,6 +96,8 @@ export function buildStatusBoard(days = 30) {
 
     const firstSeen = getFirstSeenMap(server.id);
 
+    // Läuft für diesen Server ein Wartungsfenster, gilt „offline" als geplant.
+    const wartungsfenster = maintenanceFor(server.id);
     const services = [];
 
     for (const s of discovered) {
@@ -124,10 +127,11 @@ export function buildStatusBoard(days = 30) {
         vanished: false,
         ...entry,
         current: isUp,
+        wartung: isUp === false && wartungsfenster ? { until: wartungsfenster.until, reason: wartungsfenster.reason } : null,
       });
 
       total++;
-      if (isUp === null) unknown++; else if (isUp) up++; else down++;
+      if (isUp === null) unknown++; else if (isUp) up++; else if (wartungsfenster) maintenance++; else down++;
     }
 
     for (const m of manual) {
@@ -146,9 +150,10 @@ export function buildStatusBoard(days = 30) {
         vanished: false,
         ...entry,
         current: isUp,
+        wartung: isUp === false && wartungsfenster ? { until: wartungsfenster.until, reason: wartungsfenster.reason } : null,
       });
       total++;
-      if (isUp === null) unknown++; else if (isUp) up++; else down++;
+      if (isUp === null) unknown++; else if (isUp) up++; else if (wartungsfenster) maintenance++; else down++;
     }
 
     // Kürzlich verschwundene Dienste sichtbar machen, statt sie wortlos zu
@@ -187,7 +192,7 @@ export function buildStatusBoard(days = 30) {
 
   return {
     groups,
-    summary: { up, down, unknown, total, servers: servers.length },
+    summary: { up, down, maintenance, unknown, total, servers: servers.length },
     generatedAt: new Date().toISOString(),
   };
 }
