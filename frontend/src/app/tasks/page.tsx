@@ -413,7 +413,7 @@ export default function TasksPage() {
         }}
         onDrop={e => { if (status) { e.preventDefault(); handleDrop(status); } }}
         className={clsx(
-          'space-y-2 rounded-xl transition-colors',
+          'space-y-2.5 rounded-2xl transition-colors',
           fill && 'h-full',
           dropZone && 'min-h-[64px]',
           dropActive && 'bg-accent/[0.06] ring-1 ring-inset ring-accent/25',
@@ -421,8 +421,10 @@ export default function TasksPage() {
       >
         {list.length === 0 ? (
           <div className={clsx('text-center', dropZone ? 'py-10' : 'py-8')}>
-            <Inbox className="w-6 h-6 mx-auto mb-2 text-white/50" />
-            <p className="text-xs text-white/50">{emptyText}</p>
+            <div className="w-10 h-10 mx-auto mb-2.5 rounded-full bg-white/[0.04] border border-white/[0.06] flex items-center justify-center">
+              <Inbox className="w-[18px] h-[18px] text-white/40" />
+            </div>
+            <p className="text-[12.5px] text-white/50">{emptyText}</p>
           </div>
         ) : (
           list.map((task, i) => (
@@ -479,14 +481,14 @@ export default function TasksPage() {
 
   const doneSection = (
     <div>
-      <div className="flex items-center gap-2 mb-2.5 px-1">
+      <div className="flex items-center gap-2.5 mb-3 px-1">
         <button
           onClick={() => setDoneOpen(v => !v)}
-          className="flex items-center gap-2 text-sm font-semibold text-white/70 hover:text-white transition-colors py-1"
+          className="flex items-center gap-2.5 text-[13px] uppercase tracking-wider font-semibold text-white/70 hover:text-white transition-colors py-1"
         >
-          <span className={clsx('w-2 h-2 rounded-full', STATUS_META.done.dot)} />
+          <span className={clsx('w-2.5 h-2.5 rounded-full', STATUS_META.done.dot)} />
           Erledigt
-          <span className="text-xs text-white/50 font-normal">{doneTasks.length}</span>
+          <span className="text-[11px] tabular-nums px-2 py-0.5 rounded-full bg-white/[0.06] text-white/60 font-normal normal-case tracking-normal">{doneTasks.length}</span>
           <ChevronDown className={clsx('w-3.5 h-3.5 text-white/50 transition-transform', doneOpen && 'rotate-180')} />
         </button>
         {doneTasks.length > 0 && doneOpen && (
@@ -574,9 +576,11 @@ export default function TasksPage() {
               <span className="hidden sm:inline">Anlegen</span>
             </button>
           </div>
-          <p className="text-[11px] text-white/50 mt-2">
-            <span className="text-white/55">@Projekt</span> · <span className="text-white/55">!hoch</span> ·{' '}
-            <span className="text-white/55">heute/morgen</span> werden erkannt
+          <p className="text-[11px] text-white/45 mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            Erkannt:
+            {['@Projekt', '!hoch', 'heute / morgen'].map(h => (
+              <code key={h} className="px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.06] text-white/60 text-[10.5px]">{h}</code>
+            ))}
           </p>
 
           {counts.all > 0 && (
@@ -585,19 +589,24 @@ export default function TasksPage() {
 
               {/* Fortschritt */}
               <div className="flex items-center gap-3">
-                <div className="h-1.5 flex-1 rounded-full bg-white/[0.06] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400/70 to-emerald-300/70 transition-all duration-500"
-                    style={{ width: `${percentDone}%` }}
-                  />
-                </div>
-                <span className="text-[12px] text-white/50 tabular-nums flex-shrink-0">
-                  {counts.done}/{counts.all} erledigt
+                <span className="text-xl font-semibold tabular-nums leading-none flex-shrink-0 w-[3.2rem]">
+                  {percentDone}<span className="text-sm text-white/45 font-medium">%</span>
                 </span>
+                <div className="flex-1 min-w-0">
+                  <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.35)] transition-all duration-500"
+                      style={{ width: `${percentDone}%` }}
+                    />
+                  </div>
+                  <p className="text-[11.5px] text-white/50 tabular-nums mt-1.5">
+                    {counts.done} von {counts.all} erledigt
+                  </p>
+                </div>
               </div>
 
               {/* Schnellfilter — mobil waagerecht scrollbar statt umbrechend */}
-              <div className="flex gap-1.5 mt-3 overflow-x-auto scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+              <div className="grid grid-cols-3 gap-1.5 mt-3.5 sm:flex sm:flex-wrap">
                 {chips.map(chip => {
                   const active = quickFilter === chip.id;
                   return (
@@ -605,7 +614,7 @@ export default function TasksPage() {
                       key={chip.id}
                       onClick={() => setQuickFilter(chip.id)}
                       className={clsx(
-                        'flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg border text-[12px] transition-colors',
+                        'flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl border text-[12.5px] sm:text-[12px] transition-colors',
                         active
                           ? CHIP_STYLES[chip.id]
                           : 'bg-white/[0.02] border-white/[0.06] text-white/55 hover:text-white/70 hover:border-white/[0.12]'
@@ -639,7 +648,7 @@ export default function TasksPage() {
             <div className="relative flex-1 min-w-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50 pointer-events-none" />
               <input
-                className="glass-input w-full pl-9 pr-8"
+                className="glass-input w-full pl-9 pr-8 h-[46px] py-0"
                 placeholder="Suchen..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
@@ -658,7 +667,7 @@ export default function TasksPage() {
             <button
               onClick={() => setShowFilters(v => !v)}
               className={clsx(
-                'flex-shrink-0 flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm transition-colors',
+                'flex-shrink-0 flex items-center justify-center gap-1.5 px-3 h-[46px] rounded-xl border text-sm transition-colors',
                 showFilters || activeFilters > 0
                   ? 'bg-accent/12 border-accent/30 text-accent-light'
                   : 'bg-white/[0.03] border-white/[0.06] text-white/60 hover:text-white/75'
@@ -768,8 +777,10 @@ export default function TasksPage() {
         {!isLoading && tasks.length === 0 && (
           <GlassCard delay={0.2}>
             <div className="py-10 text-center">
-              <ListChecks className="w-8 h-8 mx-auto mb-3 text-white/50" />
-              <p className="text-sm text-white/55">Noch keine Aufgaben</p>
+              <div className="w-14 h-14 mx-auto mb-3.5 rounded-2xl bg-accent/10 border border-accent/20 flex items-center justify-center">
+                <ListChecks className="w-7 h-7 text-accent-light" />
+              </div>
+              <p className="text-sm text-white/70 font-medium">Noch keine Aufgaben</p>
               <p className="text-xs text-white/50 mt-1">Oben eintragen und mit Enter anlegen.</p>
             </div>
           </GlassCard>
@@ -778,8 +789,10 @@ export default function TasksPage() {
         {!isLoading && tasks.length > 0 && filtered.length === 0 && (
           <GlassCard delay={0.2}>
             <div className="py-10 text-center">
-              <Search className="w-8 h-8 mx-auto mb-3 text-white/50" />
-              <p className="text-sm text-white/55">Keine Aufgabe passt zum Filter</p>
+              <div className="w-14 h-14 mx-auto mb-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.07] flex items-center justify-center">
+                <Search className="w-7 h-7 text-white/45" />
+              </div>
+              <p className="text-sm text-white/70 font-medium">Keine Aufgabe passt zum Filter</p>
               <button
                 onClick={() => { setQuickFilter('all'); setSearch(''); resetFilters(); }}
                 className="text-xs text-accent-light/80 hover:text-accent-light mt-2"
@@ -794,10 +807,11 @@ export default function TasksPage() {
           <div className="space-y-5">
             {groups.map((g, i) => (
               <div key={g.key}>
-                <div className="flex items-center gap-2 mb-2.5 px-1">
-                  <span className={clsx('w-2 h-2 rounded-full flex-shrink-0', g.dot)} />
-                  <h2 className="text-sm font-semibold truncate">{g.label}</h2>
-                  <span className="text-xs text-white/50 flex-shrink-0">{g.tasks.length}</span>
+                <div className="flex items-center gap-2.5 mb-3 px-1">
+                  <span className={clsx('w-2.5 h-2.5 rounded-full flex-shrink-0', g.dot)} />
+                  <h2 className="text-[13px] uppercase tracking-wider font-semibold text-white/80 truncate">{g.label}</h2>
+                  <span className="text-[11px] tabular-nums px-2 py-0.5 rounded-full bg-white/[0.06] text-white/60 flex-shrink-0">{g.tasks.length}</span>
+                  <span className="h-px flex-1 bg-gradient-to-r from-white/[0.08] to-transparent" />
                 </div>
                 <GlassCard delay={0.15 + i * 0.04}>
                   {renderList(g.tasks, g.emptyText, g.status)}
@@ -820,10 +834,11 @@ export default function TasksPage() {
               return (
                 <div key={status} className="snap-center flex-shrink-0 w-[86%] max-w-[22rem] md:w-auto md:max-w-none md:flex-shrink">
                   <GlassCard delay={0.15 + i * 0.05} className="h-full flex flex-col">
-                    <div className="flex items-center gap-2 mb-3">
-                      <span className={clsx('w-2 h-2 rounded-full', STATUS_META[status].dot)} />
-                      <h2 className="text-sm font-semibold">{STATUS_META[status].label}</h2>
-                      <span className="text-xs text-white/50">{list.length}</span>
+                    <span className={clsx('absolute inset-x-0 top-0 h-[3px] z-10 opacity-80', STATUS_META[status].dot)} />
+                    <div className="flex items-center gap-2.5 mb-3.5 pt-1">
+                      <span className={clsx('w-2.5 h-2.5 rounded-full', STATUS_META[status].dot)} />
+                      <h2 className="text-[13px] uppercase tracking-wider font-semibold text-white/80">{STATUS_META[status].label}</h2>
+                      <span className="text-[11px] tabular-nums px-2 py-0.5 rounded-full bg-white/[0.06] text-white/60">{list.length}</span>
                       {status === 'done' && list.length > 0 && (
                         <button
                           onClick={() => { if (confirm('Alle erledigten Aufgaben löschen?')) clearDoneMutation.mutate(); }}

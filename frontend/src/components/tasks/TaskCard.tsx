@@ -117,7 +117,7 @@ export function TaskCard({
 
   return (
     <SwipeRow
-      className="rounded-xl"
+      className="rounded-2xl"
       aus={!swipe}
       rechts={{
         label: done ? 'Öffnen' : 'Erledigt',
@@ -133,18 +133,23 @@ export function TaskCard({
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       className={clsx(
-        'group relative rounded-xl border bg-white/[0.02] p-2.5 sm:p-3 transition-all duration-200',
-        alert ? 'border-red-500/20' : 'border-white/[0.06]',
-        'hover:bg-white/[0.045] hover:border-white/[0.12]',
+        'group relative rounded-2xl border p-3 sm:p-3.5 transition-all duration-200',
+        'bg-gradient-to-br from-white/[0.04] to-white/[0.015] shadow-[0_1px_0_rgba(255,255,255,0.04)_inset]',
+        alert
+          ? 'border-red-500/25 from-red-500/[0.07] to-red-500/[0.02]'
+          : task.status === 'doing'
+            ? 'border-cyan-400/20 from-cyan-500/[0.06] to-white/[0.015]'
+            : 'border-white/[0.07]',
+        'hover:from-white/[0.07] hover:to-white/[0.03] hover:border-white/[0.14] hover:shadow-lg hover:shadow-black/20',
         dragging && 'opacity-40',
-        done && 'opacity-60',
+        done && 'opacity-55',
         draggable && 'cursor-grab active:cursor-grabbing select-none'
       )}
     >
       {/* Prioritäts-Kante */}
-      <span className={clsx('absolute left-0 top-3 bottom-3 w-[3px] rounded-full', prio.dot, done && 'opacity-30')} />
+      <span className={clsx('absolute left-1 top-3.5 bottom-3.5 w-[3px] rounded-full', prio.dot, done && 'opacity-25')} />
 
-      <div className="flex items-start gap-2.5 pl-2">
+      <div className="flex items-start gap-3 pl-2.5">
         {/* Abschluss-Schalter — mobil mit größerer Trefferfläche als der sichtbare Kreis */}
         <button
           onClick={() => onStatusChange(done ? 'open' : 'done')}
@@ -154,13 +159,13 @@ export function TaskCard({
         >
           <span
             className={clsx(
-              'flex w-5 h-5 sm:w-[18px] sm:h-[18px] rounded-full border items-center justify-center transition-all duration-200',
+              'flex w-[22px] h-[22px] sm:w-5 sm:h-5 rounded-full border-[1.5px] items-center justify-center transition-all duration-200',
               done
-                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300'
-                : 'border-white/25 text-transparent hover:border-accent-light hover:bg-accent/10'
+                ? 'bg-emerald-500 border-emerald-500 text-white shadow-[0_0_10px_rgba(16,185,129,0.4)]'
+                : 'border-white/25 text-transparent hover:border-accent-light hover:text-accent-light/70 hover:bg-accent/10'
             )}
           >
-            <Check className="w-3 h-3" />
+            <Check className="w-3 h-3" strokeWidth={3} />
           </span>
         </button>
 
@@ -168,8 +173,8 @@ export function TaskCard({
           <button onClick={onEdit} className="block w-full text-left" title="Aufgabe bearbeiten">
             <span
               className={clsx(
-                'block text-[13.5px] sm:text-[13px] font-medium leading-snug break-words',
-                done ? 'line-through text-white/55' : 'text-white/90'
+                'block text-[14.5px] sm:text-[14px] font-medium leading-snug break-words',
+                done ? 'line-through text-white/50' : 'text-white/95'
               )}
             >
               {task.title}
@@ -177,24 +182,31 @@ export function TaskCard({
           </button>
 
           {task.notes && (
-            <p className="text-[12px] text-white/50 mt-1 line-clamp-2 whitespace-pre-wrap break-words">
+            <p className="text-[12.5px] leading-relaxed text-white/50 mt-1 line-clamp-2 whitespace-pre-wrap break-words">
               {task.notes}
             </p>
           )}
 
           {/* Meta-Chips */}
-          <div className="flex flex-wrap items-center gap-1.5 mt-2">
-            <span className={clsx('text-[11px] px-1.5 py-0.5 rounded-md border', prio.chip)}>
+          <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+            <span className={clsx('text-[11px] px-2 py-0.5 rounded-full border flex items-center gap-1.5', prio.chip)}>
+              <span className={clsx('w-1.5 h-1.5 rounded-full', prio.dot)} />
               {prio.label}
             </span>
+            {task.status === 'doing' && (
+              <span className="text-[11px] px-2 py-0.5 rounded-full border bg-cyan-500/12 border-cyan-400/25 text-cyan-300 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                In Arbeit
+              </span>
+            )}
             {task.project && (
-              <span className="text-[11px] px-1.5 py-0.5 rounded-md border bg-white/[0.04] border-white/[0.08] text-white/65 flex items-center gap-1 max-w-[10rem]">
+              <span className="text-[11px] px-2 py-0.5 rounded-full border bg-white/[0.04] border-white/[0.08] text-white/65 flex items-center gap-1 max-w-[10rem]">
                 <Folder className="w-2.5 h-2.5 flex-shrink-0" />
                 <span className="truncate">{task.project}</span>
               </span>
             )}
             {due && (
-              <span className={clsx('text-[11px] px-1.5 py-0.5 rounded-md border flex items-center gap-1', due.className)}>
+              <span className={clsx('text-[11px] px-2 py-0.5 rounded-full border flex items-center gap-1', due.className)}>
                 <CalendarDays className="w-2.5 h-2.5" />
                 {due.label}
               </span>
@@ -202,7 +214,7 @@ export function TaskCard({
             {progress.total > 0 && (
               <button
                 onClick={() => setShowSubtasks(v => !v)}
-                className="text-[11px] px-1.5 py-1 rounded-md border bg-white/[0.04] border-white/[0.08] text-white/65 hover:text-white/80 hover:border-white/[0.15] flex items-center gap-1 transition-colors"
+                className="text-[11px] px-2 py-1 rounded-full border bg-white/[0.04] border-white/[0.08] text-white/65 hover:text-white/80 hover:border-white/[0.15] flex items-center gap-1 transition-colors"
               >
                 <ListChecks className="w-2.5 h-2.5" />
                 {progress.done}/{progress.total}
@@ -219,9 +231,9 @@ export function TaskCard({
 
           {/* Fortschritt der Checkliste */}
           {progress.total > 0 && (
-            <div className="mt-2 h-[3px] rounded-full bg-white/[0.06] overflow-hidden">
+            <div className="mt-2.5 h-1 rounded-full bg-white/[0.06] overflow-hidden">
               <div
-                className="h-full rounded-full bg-accent-light/70 transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-accent/80 to-accent-light transition-all duration-300"
                 style={{ width: `${progress.percent}%` }}
               />
             </div>
@@ -263,7 +275,7 @@ export function TaskCard({
             title={laeuft ? 'Uhr stoppen' : 'Uhr auf dieser Aufgabe starten'}
             aria-label={laeuft ? 'Uhr stoppen' : 'Uhr starten'}
             className={clsx(
-              'flex-shrink-0 -m-2.5 p-2.5 md:-m-1 md:p-1 rounded-lg transition-colors',
+              'flex-shrink-0 -m-2 p-2 md:m-0 md:p-1.5 rounded-xl transition-colors',
               laeuft
                 ? 'text-red-300 hover:bg-red-500/12'
                 : 'text-white/50 hover:text-accent-light hover:bg-accent/10',
@@ -392,7 +404,7 @@ function ZeitChipAnzeige({
   return (
     <span
       className={clsx(
-        'text-[11px] px-1.5 py-0.5 rounded-md border flex items-center gap-1 tabular-nums',
+        'text-[11px] px-2 py-0.5 rounded-full border flex items-center gap-1 tabular-nums',
         running
           ? 'bg-accent/15 border-accent/30 text-accent-light'
           : ueberzogen
