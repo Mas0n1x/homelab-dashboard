@@ -70,8 +70,8 @@ export function FocusCup({ tasks, onStart, onPause, onStop, busy = false }: Focu
     : formatDuration(erfasst);
 
   return (
-    <div className="rounded-2xl border border-accent/20 bg-accent/[0.04] p-4 sm:p-5">
-      <div className="flex items-center gap-2 mb-4">
+    <div className="rounded-2xl border border-accent/20 bg-accent/[0.04] p-4 sm:p-5 md:py-4">
+      <div className="flex items-center gap-2 mb-4 md:mb-3">
         <span className="w-2 h-2 rounded-full bg-cyan-400 flex-shrink-0" />
         <h2 className="text-sm font-semibold">In Arbeit</h2>
         {laeuft && (
@@ -106,10 +106,10 @@ export function FocusCup({ tasks, onStart, onPause, onStop, busy = false }: Focu
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+      <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 md:gap-5">
         {/* Tasse */}
         <div className="flex-shrink-0 text-accent-light/80">
-          <svg width="132" height="132" viewBox="0 0 120 120" fill="none" aria-hidden>
+          <svg width="132" height="132" viewBox="0 0 120 120" fill="none" aria-hidden className="md:w-[88px] md:h-[88px]">
             <defs>
               <clipPath id="focus-cup-inner">
                 <path d="M28 28 L92 28 L84 96 Q84 100 79 100 L41 100 Q36 100 36 96 Z" />
@@ -176,7 +176,8 @@ export function FocusCup({ tasks, onStart, onPause, onStop, busy = false }: Focu
         </div>
 
         {/* Aufgabe, Zeit, Knöpfe */}
-        <div className="min-w-0 flex-1 w-full text-center sm:text-left">
+        <div className="min-w-0 flex-1 w-full text-center sm:text-left md:flex md:items-center md:gap-8">
+          <div className="min-w-0 md:flex-1">
           <p className="text-[15px] font-medium truncate">{active.title}</p>
           <div className="flex items-center justify-center sm:justify-start gap-3 mt-1 text-[12px] text-white/55">
             {active.project && (
@@ -191,10 +192,12 @@ export function FocusCup({ tasks, onStart, onPause, onStop, busy = false }: Focu
                 : `${formatHours(erfasst)} erfasst · keine Schätzung`}
             </span>
           </div>
+          </div>
 
+          <div className="md:text-right md:flex-shrink-0">
           <div
             className={clsx(
-              'text-4xl font-semibold tabular-nums leading-none mt-3',
+              'text-4xl font-semibold tabular-nums leading-none mt-3 md:mt-0',
               ueberzogen ? 'text-red-300' : 'text-accent-light',
             )}
           >
@@ -204,7 +207,9 @@ export function FocusCup({ tasks, onStart, onPause, onStop, busy = false }: Focu
             {soll === null ? 'erfasste Zeit' : ueberzogen ? 'über der Schätzung' : 'verbleibend'}
           </p>
 
-          <div className="flex items-center justify-center sm:justify-start gap-2 mt-4">
+          </div>
+
+          <div className="flex items-center justify-center sm:justify-start gap-2 mt-4 md:mt-0 md:flex-shrink-0">
             {laeuft ? (
               <button
                 onClick={onPause}

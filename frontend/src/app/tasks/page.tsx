@@ -11,16 +11,17 @@ import { clsx } from 'clsx';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ListChecks, Plus, Search, LayoutList, Columns3, Trash2, ChevronDown,
-  Inbox, SlidersHorizontal, RotateCcw, X, Timer,
+  Inbox, SlidersHorizontal, RotateCcw, X, Timer, Circle, Play, CalendarDays,
+  AlertTriangle, CheckCircle2, Folder,
 } from 'lucide-react';
 import { PageTransition } from '@/components/ui/PageTransition';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { GlassCard } from '@/components/ui/GlassCard';
-import { TaskCard } from '@/components/tasks/TaskCard';
+import { TaskCard, TaskListHeader } from '@/components/tasks/TaskCard';
 import { TaskModal } from '@/components/tasks/TaskModal';
 import {
   DUE_BUCKET_META, DUE_BUCKET_ORDER, GROUP_LABELS, PRIORITY_META, PRIORITY_ORDER,
-  SORT_LABELS, STATUS_META, dueBucket, isDueToday, isOverdue, matchesQuickFilter,
+  SORT_LABELS, STATUS_META, dueBucket, dueMeta, isDueToday, isOverdue, matchesQuickFilter,
   parseQuickInput, sortTasks,
   type GroupMode, type QuickFilter, type SortMode,
 } from '@/components/tasks/taskUtils';
@@ -49,13 +50,14 @@ interface TaskGroup {
 
 const BOARD_COLUMNS: TaskStatus[] = ['open', 'doing', 'done'];
 
-const CHIP_STYLES: Record<QuickFilter, string> = {
-  all: 'bg-white/[0.12] border-white/20 text-white',
-  open: 'bg-white/[0.12] border-white/20 text-white',
-  doing: 'bg-cyan-500/15 border-cyan-400/35 text-cyan-200',
-  today: 'bg-amber-500/15 border-amber-400/35 text-amber-200',
-  overdue: 'bg-red-500/15 border-red-400/35 text-red-200',
-  done: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200',
+/** Kennzahl-Kacheln — zugleich die Schnellfilter. */
+const KPI_STYLES: Record<QuickFilter, { icon: React.ReactNode; tint: string; active: string }> = {
+  all: { icon: <ListChecks className="w-4 h-4" />, tint: 'bg-white/[0.08] text-white/80', active: 'bg-white/[0.09] border-white/30' },
+  open: { icon: <Circle className="w-4 h-4" />, tint: 'bg-indigo-500/15 text-indigo-300', active: 'bg-indigo-500/[0.10] border-indigo-400/45' },
+  doing: { icon: <Play className="w-4 h-4" />, tint: 'bg-cyan-500/15 text-cyan-300', active: 'bg-cyan-500/[0.10] border-cyan-400/45' },
+  today: { icon: <CalendarDays className="w-4 h-4" />, tint: 'bg-amber-500/15 text-amber-300', active: 'bg-amber-500/[0.10] border-amber-400/45' },
+  overdue: { icon: <AlertTriangle className="w-4 h-4" />, tint: 'bg-red-500/15 text-red-300', active: 'bg-red-500/[0.10] border-red-400/45' },
+  done: { icon: <CheckCircle2 className="w-4 h-4" />, tint: 'bg-emerald-500/15 text-emerald-300', active: 'bg-emerald-500/[0.10] border-emerald-400/45' },
 };
 
 export default function TasksPage() {
@@ -88,6 +90,8 @@ export default function TasksPage() {
   // (oder Grafiktablett) meldet Windows den PRIMÄR-Zeiger oft als `coarse`,
   // obwohl eine Maus dranhängt — dann war Drag & Drop fälschlich komplett aus.
   const [isDesktop, setIsDesktop] = useState(false);
+  // Ab 1024 px gibt es die Tabellenzeilen statt der Karten.
+  const [isWide, setIsWide] = useState(false);
 
   // Ansicht, Sortierung und Gruppierung pro Browser merken
   useEffect(() => {
@@ -102,7 +106,11 @@ export default function TasksPage() {
     const apply = () => setIsDesktop(mq.matches);
     apply();
     mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const applyWide = () => setIsWide(wide.matches);
+    applyWide();
+    wide.addEventListener('change', applyWide);
+    return () => { mq.removeEventListener('change', apply); wide.removeEventListener('change', applyWide); };
   }, []);
 
   const changeView = (next: ViewMode) => { setView(next); localStorage.setItem('tasks-view', next); };
@@ -395,6 +403,8 @@ export default function TasksPage() {
 
   // ─── Darstellung ───
 
+  const rowList = view === 'list' && isWide;
+
   const renderList = (list: Task[], emptyText: string, status?: TaskStatus, fill = false) => {
     const dropActive = !!status && dragEnabled && !!dragId && dropTarget?.status === status;
     // Die ganze Fläche muss Drop-Ziel sein, nicht nur die Karten darin — sonst
@@ -413,7 +423,8 @@ export default function TasksPage() {
         }}
         onDrop={e => { if (status) { e.preventDefault(); handleDrop(status); } }}
         className={clsx(
-          'space-y-2.5 rounded-2xl transition-colors',
+          rowList ? 'divide-y divide-white/[0.05]' : 'space-y-2.5 rounded-2xl',
+          'transition-colors',
           fill && 'h-full',
           dropZone && 'min-h-[64px]',
           dropActive && 'bg-accent/[0.06] ring-1 ring-inset ring-accent/25',
@@ -438,6 +449,7 @@ export default function TasksPage() {
               />
               <TaskCard
                 task={task}
+                variant={rowList ? 'row' : 'card'}
                 onStatusChange={s => changeStatus(task, s)}
                 onEdit={() => { setEditing(task); setModalOpen(true); }}
                 onDelete={() => confirmDelete(task)}
@@ -479,6 +491,153 @@ export default function TasksPage() {
     { id: 'done', label: 'Erledigt', count: counts.done },
   ];
 
+  // ─── Seitenspalte (ab 2xl) ───
+
+  const upcoming = useMemo(
+    () => tasks
+      .filter(t => t.status !== 'done' && t.due_date)
+      .sort((a, b) => a.due_date!.localeCompare(b.due_date!))
+      .slice(0, 6),
+    [tasks],
+  );
+
+  const projectStats = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const t of tasks) {
+      if (!t.project) continue;
+      map.set(t.project, (map.get(t.project) ?? 0) + (t.status === 'done' ? 0 : 1));
+    }
+    return Array.from(map.entries())
+      .map(([name, open]) => ({ name, open }))
+      .sort((a, b) => b.open - a.open || a.name.localeCompare(b.name, 'de'));
+  }, [tasks]);
+
+  const prioStats = useMemo(
+    () => PRIORITY_ORDER.map(p => ({ p, n: tasks.filter(t => t.status !== 'done' && t.priority === p).length })),
+    [tasks],
+  );
+
+  const RING = 2 * Math.PI * 44;
+  const asideHead = 'text-[11px] uppercase tracking-wider text-white/45 font-semibold mb-3';
+
+  const aside = (
+    <aside className="hidden 2xl:block space-y-4 sticky top-[4.5rem]">
+      <GlassCard>
+        <div className="flex items-center gap-5">
+          <div className="relative w-[104px] h-[104px] flex-shrink-0">
+            <svg viewBox="0 0 104 104" className="w-full h-full -rotate-90">
+              <circle cx="52" cy="52" r="44" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="8" />
+              <circle
+                cx="52" cy="52" r="44" fill="none" stroke="rgb(52 211 153)" strokeWidth="8" strokeLinecap="round"
+                strokeDasharray={`${(percentDone / 100) * RING} ${RING}`}
+                className="transition-all duration-700"
+                style={{ filter: 'drop-shadow(0 0 6px rgba(52,211,153,0.45))' }}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-2xl font-semibold tabular-nums leading-none">{percentDone}<span className="text-sm text-white/45">%</span></span>
+              <span className="text-[10.5px] text-white/45 mt-1">erledigt</span>
+            </div>
+          </div>
+          <dl className="flex-1 space-y-2.5 text-[13px]">
+            {([
+              ['Offen', counts.open, STATUS_META.open.dot],
+              ['In Arbeit', counts.doing, STATUS_META.doing.dot],
+              ['Erledigt', counts.done, STATUS_META.done.dot],
+            ] as const).map(([label, n, dot]) => (
+              <div key={label} className="flex items-center gap-2.5">
+                <span className={clsx('w-2 h-2 rounded-full', dot)} />
+                <dt className="text-white/60">{label}</dt>
+                <dd className="ml-auto font-semibold tabular-nums">{n}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </GlassCard>
+
+      <GlassCard>
+        <h3 className={asideHead}>Als Nächstes fällig</h3>
+        {upcoming.length === 0 ? (
+          <p className="text-[12.5px] text-white/45 py-2">Keine Termine in Sicht.</p>
+        ) : (
+          <ul className="-mx-2 space-y-0.5">
+            {upcoming.map(t => {
+              const due = dueMeta(t.due_date);
+              return (
+                <li key={t.id}>
+                  <button
+                    onClick={() => { setEditing(t); setModalOpen(true); }}
+                    className="w-full flex items-center gap-2.5 px-2 py-2 rounded-xl text-left hover:bg-white/[0.05] transition-colors"
+                  >
+                    <span className={clsx('w-1.5 h-1.5 rounded-full flex-shrink-0', PRIORITY_META[t.priority].dot)} />
+                    <span className="text-[13px] text-white/85 truncate flex-1 min-w-0">{t.title}</span>
+                    {due && (
+                      <span className={clsx('text-[11px] px-2 py-0.5 rounded-full border whitespace-nowrap flex-shrink-0', due.className)}>
+                        {due.label}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </GlassCard>
+
+      {projectStats.length > 0 && (
+        <GlassCard>
+          <h3 className={asideHead}>Projekte</h3>
+          <ul className="-mx-2 space-y-0.5">
+            {projectStats.slice(0, 8).map(ps => {
+              const active = projectFilter === ps.name;
+              return (
+                <li key={ps.name}>
+                  <button
+                    onClick={() => setProjectFilter(active ? '' : ps.name)}
+                    className={clsx(
+                      'w-full flex items-center gap-2.5 px-2 py-2 rounded-xl text-left transition-colors',
+                      active ? 'bg-accent/12 text-accent-light' : 'text-white/75 hover:bg-white/[0.05]',
+                    )}
+                  >
+                    <Folder className="w-3.5 h-3.5 flex-shrink-0 opacity-60" />
+                    <span className="text-[13px] truncate flex-1 min-w-0">{ps.name}</span>
+                    <span className="text-[11px] tabular-nums px-2 py-0.5 rounded-full bg-white/[0.06] text-white/60">{ps.open}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </GlassCard>
+      )}
+
+      <GlassCard>
+        <h3 className={asideHead}>Offen nach Priorität</h3>
+        <ul className="space-y-2.5">
+          {prioStats.map(({ p, n }) => {
+            const max = Math.max(1, ...prioStats.map(x => x.n));
+            const active = priorityFilter === p;
+            return (
+              <li key={p}>
+                <button
+                  onClick={() => setPriorityFilter(active ? '' : p)}
+                  className={clsx('w-full text-left group', active && 'text-accent-light')}
+                >
+                  <div className="flex items-center justify-between text-[12.5px] mb-1">
+                    <span className={clsx(active ? 'text-accent-light' : 'text-white/65 group-hover:text-white/85')}>{PRIORITY_META[p].label}</span>
+                    <span className="tabular-nums text-white/55">{n}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                    <div className={clsx('h-full rounded-full transition-all duration-500', PRIORITY_META[p].dot)} style={{ width: `${(n / max) * 100}%`, opacity: n === 0 ? 0 : 0.85 }} />
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </GlassCard>
+    </aside>
+  );
+
   const doneSection = (
     <div>
       <div className="flex items-center gap-2.5 mb-3 px-1">
@@ -502,7 +661,8 @@ export default function TasksPage() {
         )}
       </div>
       {doneOpen && (
-        <GlassCard delay={0.05}>
+        <GlassCard delay={0.05} padding={!rowList}>
+          {rowList && doneTasks.length > 0 && <TaskListHeader />}
           {renderList(doneTasks, 'Noch nichts erledigt', group === 'status' ? 'done' : undefined)}
         </GlassCard>
       )}
@@ -518,7 +678,7 @@ export default function TasksPage() {
         actions={
           <button
             onClick={() => { setEditing(null); setModalOpen(true); }}
-            className="btn-primary flex items-center gap-1.5"
+            className="btn-primary hidden sm:flex items-center gap-1.5"
             title="Neue Aufgabe"
           >
             <Plus className="w-4 h-4" />
@@ -553,12 +713,13 @@ export default function TasksPage() {
 
       {section === 'zeiten' && <TimeTracking />}
 
-      <div className={clsx('space-y-4', section !== 'aufgaben' && 'hidden')}>
+      <div className={clsx('2xl:grid 2xl:grid-cols-[minmax(0,1fr)_21rem] 2xl:gap-6 2xl:items-start', section !== 'aufgaben' && 'hidden')}>
+      <div className="space-y-4 min-w-0">
         {/* Kommandozentrale: erfassen, Fortschritt, Schnellfilter — eine Karte statt drei Blöcke */}
         <GlassCard>
           <div className="flex items-center gap-2">
             <input
-              className="glass-input flex-1 min-w-0"
+              className="glass-input flex-1 min-w-0 h-12 text-[15px]"
               enterKeyHint="done"
               placeholder="Neue Aufgabe hinzufügen..."
               value={quick}
@@ -568,7 +729,7 @@ export default function TasksPage() {
             <button
               onClick={quickAdd}
               disabled={!quick.trim() || createMutation.isPending}
-              className="btn-primary disabled:opacity-30 flex-shrink-0 flex items-center justify-center gap-1.5 px-3 sm:px-4 min-h-[44px] min-w-[44px]"
+              className="btn-primary disabled:opacity-30 flex-shrink-0 flex items-center justify-center gap-1.5 px-3 sm:px-5 h-12 min-w-[48px]"
               title="Aufgabe anlegen"
               aria-label="Aufgabe anlegen"
             >
@@ -576,7 +737,7 @@ export default function TasksPage() {
               <span className="hidden sm:inline">Anlegen</span>
             </button>
           </div>
-          <p className="text-[11px] text-white/45 mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <p className="hidden sm:flex text-[11px] text-white/45 mt-2.5 flex-wrap items-center gap-x-1.5 gap-y-1">
             Erkannt:
             {['@Projekt', '!hoch', 'heute / morgen'].map(h => (
               <code key={h} className="px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.06] text-white/60 text-[10.5px]">{h}</code>
@@ -585,48 +746,51 @@ export default function TasksPage() {
 
           {counts.all > 0 && (
             <>
-              <div className="gradient-separator my-3.5" />
+              <div className="gradient-separator my-4" />
 
-              {/* Fortschritt */}
-              <div className="flex items-center gap-3">
-                <span className="text-xl font-semibold tabular-nums leading-none flex-shrink-0 w-[3.2rem]">
-                  {percentDone}<span className="text-sm text-white/45 font-medium">%</span>
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.35)] transition-all duration-500"
-                      style={{ width: `${percentDone}%` }}
-                    />
-                  </div>
-                  <p className="text-[11.5px] text-white/50 tabular-nums mt-1.5">
-                    {counts.done} von {counts.all} erledigt
-                  </p>
-                </div>
-              </div>
-
-              {/* Schnellfilter — mobil waagerecht scrollbar statt umbrechend */}
-              <div className="grid grid-cols-3 gap-1.5 mt-3.5 sm:flex sm:flex-wrap">
+              {/* Kennzahlen = Schnellfilter. Mobil 3×2, am Desktop eine Reihe. */}
+              <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
                 {chips.map(chip => {
                   const active = quickFilter === chip.id;
+                  const k = KPI_STYLES[chip.id];
+                  const dim = chip.count === 0 && chip.id === 'overdue';
                   return (
                     <button
                       key={chip.id}
                       onClick={() => setQuickFilter(chip.id)}
                       className={clsx(
-                        'flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl border text-[12.5px] sm:text-[12px] transition-colors',
-                        active
-                          ? CHIP_STYLES[chip.id]
-                          : 'bg-white/[0.02] border-white/[0.06] text-white/55 hover:text-white/70 hover:border-white/[0.12]'
+                        'text-left rounded-2xl border p-2.5 sm:p-3.5 transition-all duration-200',
+                        active ? k.active : 'bg-white/[0.02] border-white/[0.06] hover:bg-white/[0.05] hover:border-white/[0.13]',
                       )}
                     >
-                      {chip.label}
-                      <span className={clsx('tabular-nums text-[12px]', active ? 'opacity-80' : 'text-white/50')}>
-                        {chip.count}
-                      </span>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className={clsx('w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center flex-shrink-0', k.tint)}>
+                          {k.icon}
+                        </span>
+                        <span className={clsx('text-xl sm:text-2xl font-semibold tabular-nums leading-none', dim && 'text-white/35')}>
+                          {chip.count}
+                        </span>
+                      </div>
+                      <p className={clsx('text-[11.5px] sm:text-[12.5px] mt-2 sm:mt-3 truncate', active ? 'text-white/85' : 'text-white/55')}>
+                        {chip.label}
+                      </p>
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Fortschritt — ab 2xl steht er als Ring in der Seitenspalte */}
+              <div className="flex items-center gap-3 mt-4 2xl:hidden">
+                <span className="text-sm font-semibold tabular-nums flex-shrink-0 w-10">{percentDone}%</span>
+                <div className="h-2 flex-1 rounded-full bg-white/[0.06] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.35)] transition-all duration-500"
+                    style={{ width: `${percentDone}%` }}
+                  />
+                </div>
+                <span className="text-[11.5px] text-white/50 tabular-nums flex-shrink-0">
+                  {counts.done}/{counts.all}
+                </span>
               </div>
             </>
           )}
@@ -813,7 +977,8 @@ export default function TasksPage() {
                   <span className="text-[11px] tabular-nums px-2 py-0.5 rounded-full bg-white/[0.06] text-white/60 flex-shrink-0">{g.tasks.length}</span>
                   <span className="h-px flex-1 bg-gradient-to-r from-white/[0.08] to-transparent" />
                 </div>
-                <GlassCard delay={0.15 + i * 0.04}>
+                <GlassCard delay={0.15 + i * 0.04} padding={!rowList}>
+                  {rowList && g.tasks.length > 0 && <TaskListHeader />}
                   {renderList(g.tasks, g.emptyText, g.status)}
                 </GlassCard>
               </div>
@@ -821,7 +986,10 @@ export default function TasksPage() {
 
             {quickFilter !== 'done' && doneSection}
             {quickFilter === 'done' && (
-              <GlassCard delay={0.15}>{renderList(doneTasks, 'Noch nichts erledigt', 'done')}</GlassCard>
+              <GlassCard delay={0.15} padding={!rowList}>
+                {rowList && doneTasks.length > 0 && <TaskListHeader />}
+                {renderList(doneTasks, 'Noch nichts erledigt', 'done')}
+              </GlassCard>
             )}
           </div>
         )}
@@ -875,6 +1043,19 @@ export default function TasksPage() {
           </p>
         )}
       </div>
+      {aside}
+      </div>
+
+      {/* Neue Aufgabe am Handy: Daumen-Knopf über der Navigationsleiste */}
+      {section === 'aufgaben' && !modalOpen && (
+        <button
+          onClick={() => { setEditing(null); setModalOpen(true); }}
+          aria-label="Neue Aufgabe"
+          className={clsx('md:hidden fixed right-4 z-40 w-14 h-14 rounded-full bg-accent text-white shadow-[0_8px_24px_rgba(var(--accent-rgb),0.45)] flex items-center justify-center active:scale-95 transition-all', running ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]')}
+        >
+          <Plus className="w-6 h-6" />
+        </button>
+      )}
 
       <TaskModal
         isOpen={modalOpen}
