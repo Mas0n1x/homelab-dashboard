@@ -697,7 +697,7 @@ export function SocialMessageEditor({ title, action, value, onChange }: {
                         <TextField label="Name" value={l.name || ''} onChange={v => patch(i, { name: v })} placeholder="Portfolio" />
                       </div>
                       <div className="flex-1 min-w-[200px]">
-                        <TextField label="Adresse" value={l.url || ''} onChange={v => patch(i, { url: v })} placeholder="https://mas0n1x.online" mono />
+                        <TextField label="Adresse" value={l.url || ''} onChange={v => patch(i, { url: v })} placeholder="https://mas0n1x.site" mono />
                       </div>
                     </div>
                     <TextField label="Beschreibung" value={l.description || ''} onChange={v => patch(i, { description: v })} />

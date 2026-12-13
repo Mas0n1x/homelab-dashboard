@@ -134,7 +134,7 @@ export function EtsyConnection() {
               eine App anlegen.
             </li>
             <li>
-              Dort als Rückruf-Adresse <span className="font-mono text-white/70">https://dash.mas0n1x.online/api/etsy/callback</span> eintragen
+              Dort als Rückruf-Adresse <span className="font-mono text-white/70">https://dash.mas0n1x.site/api/etsy/callback</span> eintragen
               — exakt so, HTTPS ist Pflicht.
             </li>
             <li>

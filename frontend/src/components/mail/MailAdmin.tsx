@@ -16,8 +16,8 @@ export function MailAdmin() {
   const [showCreate, setShowCreate] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
-  const [selectedDomain, setSelectedDomain] = useState('mas0n1x.online');
-  const [dkimDomain, setDkimDomain] = useState('mas0n1x.online');
+  const [selectedDomain, setSelectedDomain] = useState('mas0n1x.site');
+  const [dkimDomain, setDkimDomain] = useState('mas0n1x.site');
   const [copiedDkim, setCopiedDkim] = useState(false);
 
   // Mail-Account-Passwort wird serverseitig gesetzt (MAIL_ACCOUNT_PASSWORD) — nicht mehr im Client
@@ -99,8 +99,8 @@ export function MailAdmin() {
                 ))
               ) : (
                 <>
-                  <option value="mas0n1x.online">mas0n1x.online</option>
-                  <option value="lawnet.sale">lawnet.sale</option>
+                  <option value="mas0n1x.site">mas0n1x.site</option>
+                  <option value="lawnet.dev">lawnet.dev</option>
                 </>
               )}
             </select>
@@ -188,8 +188,8 @@ export function MailAdmin() {
               ))
             ) : (
               <>
-                <option value="mas0n1x.online">mas0n1x.online</option>
-                <option value="lawnet.sale">lawnet.sale</option>
+                <option value="mas0n1x.site">mas0n1x.site</option>
+                <option value="lawnet.dev">lawnet.dev</option>
               </>
             )}
           </select>

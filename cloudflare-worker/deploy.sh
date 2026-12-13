@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploy Cloudflare Email Worker for mas0n1x.online
+# Deploy Cloudflare Email Worker for mas0n1x.site
 # Usage: ./deploy.sh [CF_API_TOKEN]
 # If no token is provided, it will be read from .env file
 
@@ -18,7 +18,7 @@ fi
 ACCOUNT_ID="2916e63238fd7f5347e2b5a250125c9b"
 ZONE_ID="39c3eed9b086cd9452316d4df82dd0f3"
 WORKER_NAME="mail-inbound"
-WEBHOOK_URL="https://dash.mas0n1x.online/api/mail/inbound"
+WEBHOOK_URL="https://dash.mas0n1x.site/api/mail/inbound"
 WEBHOOK_SECRET=$(grep MAIL_WEBHOOK_SECRET /srv/homelab-dashboard/.env | cut -d= -f2)
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -124,4 +124,4 @@ PYEOF
 
 echo ""
 echo "=== Done! ==="
-echo "Emails to *@mas0n1x.online will now be forwarded to your dashboard."
+echo "Emails to *@mas0n1x.site will now be forwarded to your dashboard."

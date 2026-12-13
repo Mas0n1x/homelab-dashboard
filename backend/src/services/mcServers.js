@@ -8,8 +8,8 @@
  * Registry der Minecraft-Server. Erlaubt mehrere Server (je eigener mc-agent).
  * Konfiguration bevorzugt per MC_SERVERS (JSON-Array), z. B.:
  *   MC_SERVERS=[{"id":"survival","name":"Survival","host":"188.34.130.109:25565",
- *     "version":"Paper 26.2","map":"https://map.mas0n1x.online",
- *     "url":"https://mc-agent.mas0n1x.online","token":"..."}]
+ *     "version":"Paper 26.2","map":"https://map.mas0n1x.site",
+ *     "url":"https://mc-agent.mas0n1x.site","token":"..."}]
  * Fallback (Abwärtskompatibilität): einzelner Server aus MC_AGENT_URL/MC_AGENT_TOKEN.
  *
  * Liegt der Agent hinter Cloudflare Access (self-hosted App mit non_identity-Policy),

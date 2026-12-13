@@ -91,11 +91,11 @@ export default function PortfolioPage() {
     <div className="space-y-6">
       <PageHeader
         title="Portfolio"
-        subtitle="mas0n1x.online Admin Panel"
+        subtitle="mas0n1x.site Admin Panel"
         icon={<Briefcase className="w-5 h-5" />}
         actions={
           <a
-            href="https://mas0n1x.online/admin"
+            href="https://mas0n1x.site/admin"
             target="_blank"
             rel="noopener noreferrer"
             className="btn-primary flex items-center gap-2"

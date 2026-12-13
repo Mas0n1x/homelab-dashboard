@@ -4,7 +4,7 @@
 // Warum es das gibt: Der cloudflared-Container läuft token-basiert, die
 // Ingress-Regeln liegen also in der Cloud und werden per API **als Ganzes
 // ersetzt**. Ein Fehlgriff nimmt alle Domains gleichzeitig offline (darunter
-// lawnet.sale und das Portfolio). Jede Regel enthält außerdem die LAN-IP des
+// lawnet.dev und das Portfolio). Jede Regel enthält außerdem die LAN-IP des
 // Pi (`http://192.168.2.67:<port>`) – zieht der Pi in ein anderes Netz, sind
 // alle Domains tot, bis die IP in jeder Regel getauscht ist.
 //
@@ -30,9 +30,9 @@
 //   node cf-tunnel.mjs set-ip 192.168.2.67 192.168.178.50 --apply
 //
 // Beispiel SSH-Zugang über den Tunnel (dann per
-// `cloudflared access ssh --hostname ssh.mas0n1x.online` erreichbar):
-//   node cf-tunnel.mjs add ssh.mas0n1x.online ssh://192.168.2.67:22 --apply
-//   node cf-tunnel.mjs dns ssh.mas0n1x.online --apply
+// `cloudflared access ssh --hostname ssh.mas0n1x.site` erreichbar):
+//   node cf-tunnel.mjs add ssh.mas0n1x.site ssh://192.168.2.67:22 --apply
+//   node cf-tunnel.mjs dns ssh.mas0n1x.site --apply
 // ⚠️ Danach in Cloudflare Zero Trust eine Access-Policy auf den Hostname legen,
 //    sonst darf jeder den SSH-Port über den Tunnel erreichen.
 
@@ -41,9 +41,9 @@ import { join } from 'node:path';
 
 const ACCOUNT_ID = '2916e63238fd7f5347e2b5a250125c9b';
 const ZONES = {
-  'mas0n1x.online': '39c3eed9b086cd9452316d4df82dd0f3',
+  'mas0n1x.site': '39c3eed9b086cd9452316d4df82dd0f3',
   'corleone-lspd.de': 'e1f3751e9a41c1c5282c7266b1708ee0',
-  'lawnet.sale': 'ab7899425d9319f09c47e6ce0393a9e7',
+  'lawnet.dev': 'ab7899425d9319f09c47e6ce0393a9e7',
   'amo.singles': 'ac014399f51b2b75844e56d801004e06',
 };
 const API = 'https://api.cloudflare.com/client/v4';

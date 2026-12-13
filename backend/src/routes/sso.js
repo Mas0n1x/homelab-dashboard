@@ -20,14 +20,14 @@ const TICKET_TTL_SEKUNDEN = 60;
 const ZIELE = {
   portfolio: {
     name: 'Portfolio',
-    beschreibung: 'Admin-Bereich von mas0n1x.online',
-    url: process.env.PORTFOLIO_SSO_URL || 'https://mas0n1x.online',
+    beschreibung: 'Admin-Bereich von mas0n1x.site',
+    url: process.env.PORTFOLIO_SSO_URL || 'https://mas0n1x.site',
     secret: process.env.PORTFOLIO_SSO_SECRET || '',
   },
   salenet: {
     name: 'SaleNet',
-    beschreibung: 'Shop-Verwaltung von lawnet.sale',
-    url: process.env.SALENET_SSO_URL || 'https://lawnet.sale',
+    beschreibung: 'Shop-Verwaltung von lawnet.dev',
+    url: process.env.SALENET_SSO_URL || 'https://lawnet.dev',
     secret: process.env.SALENET_SSO_SECRET || '',
   },
 };

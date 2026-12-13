@@ -122,7 +122,7 @@ function Avatar({ name, size = 32 }: { name: string; size?: number }) {
 }
 
 type Tab = 'console' | 'performance' | 'players' | 'world' | 'config' | 'files' | 'plugins' | 'backups' | 'automation' | 'map';
-const MAP_URL = 'https://map.mas0n1x.online';
+const MAP_URL = 'https://map.mas0n1x.site';
 
 function StatCard({ icon: Icon, label, value, sub, percent, color }: { icon: any; label: string; value: string; sub?: string; percent?: number; color: string }) {
   return (

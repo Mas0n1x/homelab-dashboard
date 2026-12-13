@@ -11,12 +11,12 @@
 #   ./umzug-ares.sh check     Vorabprüfung, nur lesen
 #   ./umzug-ares.sh daten     AUSFALL beginnt: Hermes-Stack stoppen, Volumes kopieren, Ares starten
 #   ./umzug-ares.sh tunnel    Tunnel von Cerberus/Mason/LawNet auf Ares umhängen, Hermes-Eintrag auf "remote"
-#   ./umzug-ares.sh domain    dash.mas0n1x.online von Hermes-Tunnel auf Tunnel "ares" biegen
+#   ./umzug-ares.sh domain    dash.mas0n1x.site von Hermes-Tunnel auf Tunnel "ares" biegen
 #   ./umzug-ares.sh zurueck   Rückweg: Hermes-Stack wieder starten, Tunnel + Domain zurück
 #
 # Hermes' Daten bleiben unangetastet (nur kopiert, nicht verschoben) -> Rückweg jederzeit.
 # NICHT automatisiert (siehe Gehirn-Notiz "Umzug Dashboard und Stalwart nach Ares"):
-# Fritzbox-Portfreigaben für Mail (25, 465, 587, 993, 143), DNS/DDNS für mail.mas0n1x.online.
+# Fritzbox-Portfreigaben für Mail (25, 465, 587, 993, 143), DNS/DDNS für mail.mas0n1x.site.
 
 set -u
 HERMES=Masons-VPS
@@ -107,12 +107,12 @@ JS
 }
 
 domain() {
-  echo "== Cloudflare: dash.mas0n1x.online -> Tunnel ares =="
+  echo "== Cloudflare: dash.mas0n1x.site -> Tunnel ares =="
   ssh $ARES "cd $DIR && docker cp scripts/cf-tunnel.mjs homelab-backend:/app/cf-tunnel.mjs"
-  ssh $ARES "docker exec homelab-backend node /app/cf-tunnel.mjs add dash.mas0n1x.online http://localhost:80 --tunnel=ares --apply"
-  ssh $ARES "docker exec homelab-backend node /app/cf-tunnel.mjs dns dash.mas0n1x.online --tunnel=ares --apply"
-  ssh $ARES "docker exec homelab-backend node /app/cf-tunnel.mjs remove dash.mas0n1x.online --tunnel=masons-vps2 --apply"
-  sleep 5; curl -s -o /dev/null -w "  · https://dash.mas0n1x.online -> HTTP %{http_code}\n" https://dash.mas0n1x.online/
+  ssh $ARES "docker exec homelab-backend node /app/cf-tunnel.mjs add dash.mas0n1x.site http://localhost:80 --tunnel=ares --apply"
+  ssh $ARES "docker exec homelab-backend node /app/cf-tunnel.mjs dns dash.mas0n1x.site --tunnel=ares --apply"
+  ssh $ARES "docker exec homelab-backend node /app/cf-tunnel.mjs remove dash.mas0n1x.site --tunnel=masons-vps2 --apply"
+  sleep 5; curl -s -o /dev/null -w "  · https://dash.mas0n1x.site -> HTTP %{http_code}\n" https://dash.mas0n1x.site/
 }
 
 zurueck() {
@@ -125,7 +125,7 @@ zurueck() {
     ssh $h "$s sed -i 's/$ARES_IP/$HERMES_IP/' /etc/systemd/system/dashboard-tunnel.service && $s systemctl daemon-reload && $s systemctl restart dashboard-tunnel" && ok "$h zurück"
   done
   echo "Domain zurück (Hermes-Backend hat das Skript): add/dns mit --tunnel=masons-vps2 und remove mit --tunnel=ares:"
-  ssh $HERMES "docker cp $DIR/scripts/cf-tunnel.mjs homelab-backend:/app/cf-tunnel.mjs && docker exec homelab-backend node /app/cf-tunnel.mjs add dash.mas0n1x.online http://nginx:80 --tunnel=masons-vps2 --apply && docker exec homelab-backend node /app/cf-tunnel.mjs dns dash.mas0n1x.online --tunnel=masons-vps2 --apply && docker exec homelab-backend node /app/cf-tunnel.mjs remove dash.mas0n1x.online --tunnel=ares --apply"
+  ssh $HERMES "docker cp $DIR/scripts/cf-tunnel.mjs homelab-backend:/app/cf-tunnel.mjs && docker exec homelab-backend node /app/cf-tunnel.mjs add dash.mas0n1x.site http://nginx:80 --tunnel=masons-vps2 --apply && docker exec homelab-backend node /app/cf-tunnel.mjs dns dash.mas0n1x.site --tunnel=masons-vps2 --apply && docker exec homelab-backend node /app/cf-tunnel.mjs remove dash.mas0n1x.site --tunnel=ares --apply"
 }
 
 case "${1:-}" in

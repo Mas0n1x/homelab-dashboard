@@ -91,7 +91,7 @@ exports.webhookInfo = (req, res) => {
     // Der Host des Requests ist hier die Runtime hinter dem Dashboard-Proxy
     // (localhost:3200) und der alte Pfad /api/webhooks/github existiert nicht
     // mehr. GitHub braucht die öffentliche Dashboard-Adresse.
-    const base = (process.env.PUBLIC_DASHBOARD_URL || 'https://dash.mas0n1x.online').replace(/\/+$/, '');
+    const base = (process.env.PUBLIC_DASHBOARD_URL || 'https://dash.mas0n1x.site').replace(/\/+$/, '');
     res.json({
         url: `${base}/api/bots/salenet/webhook/github`,
         content_type: 'application/json',

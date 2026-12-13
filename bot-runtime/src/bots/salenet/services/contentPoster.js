@@ -10,7 +10,7 @@ const db = require('../config/db');
 const { state } = require('../bot/state');
 
 const PRIMARY = 0xF97316; // Brand-Orange
-const SITE_URL_DEFAULT = 'https://lawnet.sale';
+const SITE_URL_DEFAULT = 'https://lawnet.dev';
 
 // Die globale Sanitize-Middleware escaped ' " ; \ im Body. Für die Discord-Ausgabe
 // machen wir das wieder rückgängig, damit Apostrophe & Co. sauber dargestellt werden.

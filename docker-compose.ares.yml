@@ -145,7 +145,7 @@ services:
       - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET:-}
       - PORTFOLIO_WEBHOOK_URL=${PORTFOLIO_WEBHOOK_URL:-}
       # Projektliste für die "Projekte"-Nachricht: kuratierte Auswahl aus dem Portfolio-Admin
-      - PORTFOLIO_PROJECTS_URL=${PORTFOLIO_PROJECTS_URL:-https://mas0n1x.online/api/projects}
+      - PORTFOLIO_PROJECTS_URL=${PORTFOLIO_PROJECTS_URL:-https://mas0n1x.site/api/projects}
       - HOMELAB_API_URL=${BOT_HOMELAB_API_URL:-http://backend:3001}
       # SaleNet-Bot
       - SALENET_DISCORD_BOT_TOKEN=${SALENET_DISCORD_BOT_TOKEN:-}
@@ -198,7 +198,7 @@ services:
     container_name: homelab-stalwart
     restart: unless-stopped
     logging: *default-logging
-    hostname: mail.mas0n1x.online
+    hostname: mail.mas0n1x.site
     volumes:
       - stalwart-data:/opt/stalwart
     ports:

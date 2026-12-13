@@ -101,13 +101,13 @@ const RESET_DEFAULTS = {
     title: '🌐 Meine Kanäle',
     description: 'Alles von mir an einem Ort — Software, 3D-Druck und der direkte Draht.',
     links: [
-      { emoji: '🌍', name: 'Portfolio & Anfragen', url: 'https://mas0n1x.online', description: 'Meine Arbeit, meine Leistungen und der Weg zu einer Projektanfrage.' },
-      { emoji: '🛒', name: 'LawNet.Sale', url: 'https://lawnet.sale', description: 'Mein Shop für das LawNet-Ökosystem — inklusive Demo zum Ausprobieren.' },
+      { emoji: '🌍', name: 'Portfolio & Anfragen', url: 'https://mas0n1x.site', description: 'Meine Arbeit, meine Leistungen und der Weg zu einer Projektanfrage.' },
+      { emoji: '🛒', name: 'LawNet.Sale', url: 'https://lawnet.dev', description: 'Mein Shop für das LawNet-Ökosystem — inklusive Demo zum Ausprobieren.' },
       { emoji: '🖨️', name: 'PrintOasis3D', url: 'https://www.etsy.com/shop/PrintOasis3D', description: '3D-Druck auf Etsy: Simracing-Teile und Zubehör fürs Setup.' },
       { emoji: '🐙', name: 'GitHub', url: 'https://github.com/Mas0n1x', description: 'Code, Open Source und der Stand meiner Projekte.' },
       { emoji: '🏛️', name: 'LawNet Community', url: 'https://discord.gg/mM9szM84qt', description: 'Support, Updates und Austausch rund um LawNet.' },
       { emoji: '💬', name: 'Direktkontakt', url: 'https://discord.com/users/388425445793857559', description: 'Kurzer Draht zu mir auf Discord.' },
-      { emoji: '📧', name: 'Geschäftlich', url: 'mailto:support@mas0n1x.online', description: 'Anfragen per E-Mail' },
+      { emoji: '📧', name: 'Geschäftlich', url: 'mailto:support@mas0n1x.site', description: 'Anfragen per E-Mail' },
     ]
   }),
   msg_products: JSON.stringify([

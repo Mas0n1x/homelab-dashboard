@@ -19,7 +19,7 @@
 //   docker cp scripts/register-server.mjs homelab-backend:/app/register-server.mjs
 //   docker exec -w /app homelab-backend node register-server.mjs \
 //     --id amo-vps --name "AMO-VPS (Hast-IT)" --host 85.93.20.8 \
-//     --glances-url 'https://dashboard:GEHEIM@mon-amo.mas0n1x.online' \
+//     --glances-url 'https://dashboard:GEHEIM@mon-amo.mas0n1x.site' \
 //     --ssh-host 85.93.20.8 --ssh-user root --ssh-key /app/ssh/id_ed25519 \
 //     --provider Hast-IT --location "Nürnberg" --monthly-cost 1 \
 //     --tunnel-name amo-vps --apply

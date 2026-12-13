@@ -52,7 +52,7 @@ export function BuchungModal({ buchung, onClose }: { buchung: z.Buchung | null; 
             </button>
           ))}
         </div>
-        <Feld label="Bezeichnung"><input className="glass-input w-full" value={form.title} onChange={e => setze({ title: e.target.value })} placeholder="z. B. Domain mas0n1x.online" /></Feld>
+        <Feld label="Bezeichnung"><input className="glass-input w-full" value={form.title} onChange={e => setze({ title: e.target.value })} placeholder="z. B. Domain mas0n1x.site" /></Feld>
         <div className="grid grid-cols-2 gap-3">
           <Feld label="Betrag in €"><input className="glass-input w-full" inputMode="decimal" value={form.amount} onChange={e => setze({ amount: e.target.value })} placeholder="9,99" /></Feld>
           <Feld label="Rhythmus">

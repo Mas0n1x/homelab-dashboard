@@ -452,7 +452,7 @@ export default function PortfolioBotPage() {
                     </p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field label="Server-Adresse" value={cfg.mc_server_ip || ''} onChange={v => set('mc_server_ip', v)} placeholder="mas0n1x.online" mono />
+                    <Field label="Server-Adresse" value={cfg.mc_server_ip || ''} onChange={v => set('mc_server_ip', v)} placeholder="mas0n1x.site" mono />
                     <ChannelPicker label="Kanal für den Status" value={cfg.mc_channel || ''} onChange={v => set('mc_channel', v)} dir={dir} />
                   </div>
                   <Field label="Live-Karte (optional, erscheint als Button)" value={cfg.mc_map_url || ''} onChange={v => set('mc_map_url', v)} placeholder="https://map.example.com" mono />

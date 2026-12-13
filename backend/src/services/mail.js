@@ -103,7 +103,7 @@ function hashPassword(password) {
 // Stalwart authentifiziert per Principal-Name, nicht per Adresse. Postfächer der
 // Hauptdomain heißen wie der lokale Teil (support), die anderer Domains bekommen
 // die Domain als Suffix (support-lawnet), damit gleiche lokale Teile nicht kollidieren.
-const PRIMARY_DOMAIN = 'mas0n1x.online';
+const PRIMARY_DOMAIN = 'mas0n1x.site';
 
 export function stalwartUsername(email) {
   if (!email.includes('@')) return email;

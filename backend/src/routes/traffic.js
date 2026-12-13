@@ -9,7 +9,7 @@ const router = Router();
 const CF_TOKEN = process.env.CLOUDFLARE_API_TOKEN || '';
 
 // Nur eigene Domains (Peters Domains bewusst ausgeschlossen)
-const DOMAINS = ['mas0n1x.online', 'lawnet.sale', 'corleone-lspd.de'];
+const DOMAINS = ['mas0n1x.site', 'lawnet.dev', 'corleone-lspd.de'];
 
 let zoneCache = null;
 let zoneCacheAt = 0;

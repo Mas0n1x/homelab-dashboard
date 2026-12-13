@@ -26,9 +26,9 @@ const DEFAULTS = {
     content_links_title: '🔗 Wichtige Links',
     content_status_title: '📡 SaleNet — Systemstatus',
     content_links_text: [
-        '🌐 Website | https://lawnet.sale',
-        '🛒 Shop & Preise | https://lawnet.sale/#preise',
-        '📊 Live-Status | https://lawnet.sale/status',
+        '🌐 Website | https://lawnet.dev',
+        '🛒 Shop & Preise | https://lawnet.dev/#preise',
+        '📊 Live-Status | https://lawnet.dev/status',
         '💬 Discord | https://discord.gg/mM9szM84qt'
     ].join('\n')
 };

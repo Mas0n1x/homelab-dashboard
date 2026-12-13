@@ -815,7 +815,7 @@ export const revokeShare = (id: number) => fetchApi<{ ok: boolean }>(`/shares/${
 export function shareUrl(token: string): string {
   const { origin, hostname } = window.location;
   const intern = hostname === 'localhost' || /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname.endsWith('.local');
-  return `${intern ? 'https://dash.mas0n1x.online' : origin}/s/${token}`;
+  return `${intern ? 'https://dash.mas0n1x.site' : origin}/s/${token}`;
 }
 
 // Ein-Klick-Admin-Zugänge (Portfolio, SaleNet) — siehe backend/src/routes/sso.js
