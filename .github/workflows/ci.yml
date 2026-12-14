@@ -40,6 +40,17 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build   # enthält die Typprüfung
+      - run: npx playwright install --with-deps chromium
+      # Rauchtests gegen den gebauten Server, Backend ist dabei ersetzt (Desktop und Handy-Breite).
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-bericht
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
       - run: npm audit --omit=dev --audit-level=high
 
   bot-runtime:
