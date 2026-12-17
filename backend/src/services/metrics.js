@@ -207,7 +207,13 @@ export function getMemoryTrends() {
     basis.r2 = Math.round(r2 * 100) / 100;
 
     const letzter = tage[tage.length - 1].boden;
-    if (steigung >= LECK_STEIGUNG && r2 >= LECK_MIN_R2) {
+    // Ein echtes Leck wächst durchgehend. Läuft der Speicher nach einem Neustart oder neuen
+    // Containern nur voll und bleibt dann auf einem Plateau, besteht der Test in der jüngeren
+    // Hälfte des Fensters nicht mehr — dann ist es kein Leck.
+    const jung = punkte.slice(Math.floor(punkte.length / 2));
+    const jungReg = lineareRegression(jung);
+    const haeltAn = jungReg.steigung >= LECK_STEIGUNG && jungReg.r2 >= LECK_MIN_R2;
+    if (steigung >= LECK_STEIGUNG && r2 >= LECK_MIN_R2 && haeltAn) {
       basis.status = 'steigend';
       basis.daysUntilFull = letzter < 95 ? Math.max(1, Math.ceil((95 - letzter) / steigung)) : 0;
     } else if (steigung <= -LECK_STEIGUNG && r2 >= LECK_MIN_R2) {
