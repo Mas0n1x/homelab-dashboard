@@ -167,7 +167,7 @@ const CURATED_PROJECTS = [
     name: 'LawNet', status: 'live', since: '2024', stack: 'TypeScript · Node · MySQL',
     desc: 'CAD/MDT-Plattform für FiveM-Roleplay — Akten, Fahndung, Streifen und Personal in einem modularen „…Net"-Ökosystem.',
     note: 'Im Einsatz auf zwei Servern mit zusammen über 2.300 Spielern.',
-    url: 'https://lawnet.sale', cta: 'Zum Shop',
+    url: 'https://lawnet.dev', cta: 'Zum Shop',
   },
   {
     name: 'Jarvis', status: 'dev', since: '2025', stack: 'Python · Ollama · CUDA',
@@ -346,14 +346,14 @@ const DEFAULT_SOCIALS = {
   title: '🌐 Meine Kanäle',
   description: 'Alles von mir an einem Ort — Software, 3D-Druck und der direkte Draht.',
   links: [
-    { emoji: '🌍', name: 'Portfolio & Anfragen', url: 'https://mas0n1x.online', description: 'Meine Arbeit, meine Leistungen und der Weg zu einer Projektanfrage.' },
-    { emoji: '✨', name: 'Alle Links auf einen Blick', url: 'https://socials.mas0n1x.online', description: 'Meine Link-Seite — jeder Kanal von mir auf einer Seite.' },
-    { emoji: '🛒', name: 'LawNet.Sale', url: 'https://lawnet.sale', description: 'Mein Shop für das LawNet-Ökosystem — inklusive Demo zum Ausprobieren.' },
+    { emoji: '🌍', name: 'Portfolio & Anfragen', url: 'https://mas0n1x.site', description: 'Meine Arbeit, meine Leistungen und der Weg zu einer Projektanfrage.' },
+    { emoji: '✨', name: 'Alle Links auf einen Blick', url: 'https://socials.mas0n1x.site', description: 'Meine Link-Seite — jeder Kanal von mir auf einer Seite.' },
+    { emoji: '🛒', name: 'LawNet.Sale', url: 'https://lawnet.dev', description: 'Mein Shop für das LawNet-Ökosystem — inklusive Demo zum Ausprobieren.' },
     { emoji: '🖨️', name: 'PrintOasis3D', url: 'https://www.etsy.com/shop/PrintOasis3D', description: '3D-Druck auf Etsy: Simracing-Teile und Zubehör fürs Setup.' },
     { emoji: '🐙', name: 'GitHub', url: 'https://github.com/Mas0n1x', description: 'Code, Open Source und der Stand meiner Projekte.' },
     { emoji: '🏛️', name: 'LawNet Community', url: 'https://discord.gg/mM9szM84qt', description: 'Support, Updates und Austausch rund um LawNet.' },
     { emoji: '💬', name: 'Direktkontakt', url: 'https://discord.com/users/388425445793857559', description: 'Kurzer Draht zu mir auf Discord.' },
-    { emoji: '📧', name: 'Geschäftlich', url: 'mailto:support@mas0n1x.online', description: 'Anfragen per E-Mail' },
+    { emoji: '📧', name: 'Geschäftlich', url: 'mailto:support@mas0n1x.site', description: 'Anfragen per E-Mail' },
   ]
 };
 
@@ -1737,7 +1737,7 @@ class DiscordBot {
       `💡 Interesse? Eröffne ein Ticket${ticket ? ` in <#${ticket}>` : ''}. Jedes Angebot richtet sich nach dem Umfang.`
     ));
     last.addActionRowComponents(new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setLabel('Portfolio ansehen').setEmoji('🌍').setStyle(ButtonStyle.Link).setURL('https://mas0n1x.online')
+      new ButtonBuilder().setLabel('Portfolio ansehen').setEmoji('🌍').setStyle(ButtonStyle.Link).setURL('https://mas0n1x.site')
     ));
     const sentMessages = [];
     for (const page of pages) sentMessages.push((await out.send({ components: [page], flags: CV2_FLAGS })).id);
@@ -1754,7 +1754,7 @@ class DiscordBot {
   _projectsSourceUrl() {
     const raw = process.env.PORTFOLIO_PROJECTS_URL
       || this.getConfig('portfolio_projects_url')
-      || 'https://mas0n1x.online/api/projects';
+      || 'https://mas0n1x.site/api/projects';
     return String(raw).replace(/\/+$/, '');
   }
 
@@ -1841,7 +1841,7 @@ class DiscordBot {
     if (lawnet) {
       const modules = family.filter(p => p !== lawnet)
         .map(p => (p.url ? `[${p.name}](${p.url})` : p.name)).join('  ·  ');
-      add(line(lawnet), 'https://lawnet.sale', 'Zum Shop');
+      add(line(lawnet), 'https://lawnet.dev', 'Zum Shop');
       if (modules) container.addTextDisplayComponents(text(`🧩 **Module:** ${modules}`));
       divider();
     }
@@ -2424,7 +2424,7 @@ class DiscordBot {
 
   // Konfiguration
   _mcServerIp() {
-    return this.getConfig('mc_server_ip') || process.env.MC_SERVER_IP || 'mas0n1x.online';
+    return this.getConfig('mc_server_ip') || process.env.MC_SERVER_IP || 'mas0n1x.site';
   }
   _mcMapUrl() {
     return this.getConfig('mc_map_url') || process.env.MC_MAP_URL || '';
