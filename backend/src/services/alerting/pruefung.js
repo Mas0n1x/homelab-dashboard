@@ -6,7 +6,7 @@
 // Laufende Prüfung der Server und Dienste
 import { getDb } from '../database.js';
 import { sendWebhook } from './senden.js';
-import { REQUIRED_HIGH_STREAK, REQUIRED_OK_STREAK, handleThreshold } from './zustand.js';
+import { REQUIRED_HIGH_STREAK, REQUIRED_OK_STREAK, REQUIRED_SERVER_OFFLINE_STREAK, handleThreshold } from './zustand.js';
 import { fmtPct, fmtBytes, progressBar, fmtImage, fmtContainerState, contextFields } from './format.js';
 import { getThresholds, OK_GAP, OVERRIDE_METRIKEN, getServerOverrides, maintenanceFor } from './einstellungen.js';
 
@@ -163,10 +163,11 @@ export async function checkAlerts(data) {
         event: 'server_offline',
         scope,
         isHigh: !data.online,
+        requiredHigh: REQUIRED_SERVER_OFFLINE_STREAK,
         stateWindow: '-30 days',
         alert: () => ({
           title: `🔴 Server nicht erreichbar: ${data.serverName}`,
-          message: `**${data.serverName}** liefert seit rund 90 Sekunden keine Messwerte.`,
+          message: `**${data.serverName}** liefert seit rund ${Math.round(REQUIRED_SERVER_OFFLINE_STREAK * 30 / 60)} Minuten keine Messwerte.`,
           color: 0xff4444,
         }),
         recovery: () => ({

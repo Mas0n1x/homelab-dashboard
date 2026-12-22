@@ -21,6 +21,9 @@ import { sendWebhook } from './senden.js';
 // über mehrere aufeinanderfolgende Zyklen hinweg gilt als echt.
 export const REQUIRED_HIGH_STREAK = 3; // ~90s anhaltend über der Schwelle
 export const REQUIRED_OK_STREAK = 4;   // ~120s anhaltend wieder normal
+// Server-Ausfälle melden erst nach ~5 Min: ein kurzer Netz-Aussetzer zwischen Dashboard
+// und Server (18.12.: AMO + Hermes gleichzeitig, beide liefen durch) ist kein Ausfall.
+export const REQUIRED_SERVER_OFFLINE_STREAK = 10; // 10 × 30 s
 const REALERT_COOLDOWN_MIN = 15; // nach Entwarnung 15 Min keine neue Alarm-Meldung desselben Typs
 const streaks = new Map(); // key: `${channel.id}:${stateEvent}` -> { high, ok }
 
@@ -28,6 +31,7 @@ export async function handleThreshold(db, channel, opts) {
   // isOk (optional): echte Hysterese — Entwarnung erst unterhalb der tieferen ok-Schwelle.
   // Werte dazwischen (Totband) ändern den Zustand nicht und zählen weder als hoch noch als ok.
   const { event, scope = '', subject = '', isHigh, alert, recovery } = opts;
+  const requiredHigh = opts.requiredHigh || REQUIRED_HIGH_STREAK;
   // Wie lange ein Alarm als „noch offen" gilt. Standard 1 Tag (danach Erinnerung);
   // Ausfälle sollen dagegen einmal melden und auch nach Tagen noch entwarnen.
   const zeitfenster = opts.stateWindow || '-1 day';
@@ -55,7 +59,7 @@ export async function handleThreshold(db, channel, opts) {
   const inCooldown = !alerting && !!lastOk &&
     !!db.prepare("SELECT 1 FROM alert_history WHERE channel_id = ? AND event_type = ? AND sent_at > datetime('now', ?)").get(channel.id, okEvent, `-${REALERT_COOLDOWN_MIN} minutes`);
 
-  if (isHigh && !alerting && !inCooldown && streak.high >= REQUIRED_HIGH_STREAK) {
+  if (isHigh && !alerting && !inCooldown && streak.high >= requiredHigh) {
     await sendWebhook(channel, { event: stateEvent, ...alert(subject) });
   } else if (isOk && alerting && recovery && streak.ok >= REQUIRED_OK_STREAK) {
     await sendWebhook(channel, { event: okEvent, ...recovery(subject) });
