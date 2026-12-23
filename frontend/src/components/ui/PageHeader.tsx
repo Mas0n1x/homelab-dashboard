@@ -24,12 +24,10 @@ export function PageHeader({ title, subtitle, icon, actions }: PageHeaderProps) 
     >
       <div className="flex items-center gap-3 min-w-0">
         {icon && (
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-accent/15 border border-accent/20 flex items-center justify-center text-accent-light flex-shrink-0">
-            {icon}
-          </div>
+          <div className="page-icon">{icon}</div>
         )}
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-2xl font-bold text-gradient truncate">{title}</h1>
+          <h1 className="page-title truncate">{title}</h1>
           {/* Untertitel mobil einzeilig halten, sonst schiebt er die Aktionen weg */}
           {subtitle && <p className="text-[12px] sm:text-sm text-white/55 mt-0.5 truncate sm:whitespace-normal">{subtitle}</p>}
         </div>

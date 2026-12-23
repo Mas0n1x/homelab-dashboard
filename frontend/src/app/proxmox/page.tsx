@@ -140,11 +140,11 @@ export default function ProxmoxPage() {
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-accent/15 border border-accent/20 flex items-center justify-center flex-shrink-0">
-              <Server className="w-5 h-5 text-accent-light" />
+            <div className="page-icon">
+              <Server className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold leading-none">Proxmox</h1>
+              <h1 className="page-title">Proxmox</h1>
               <p className="text-sm text-white/55 mt-1 truncate">
                 {node ? `${node.name} · Proxmox VE ${status?.version} · Kernel ${node.kernel}` : 'Cerberus'}
               </p>

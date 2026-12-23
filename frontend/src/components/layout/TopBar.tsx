@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from 'react';
 import { Wifi, WifiOff, Search, LogOut } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { beendeSitzung } from '@/lib/session';
@@ -66,13 +67,13 @@ export function TopBar({ connected }: TopBarProps) {
   };
 
   return (
-    <header className="h-14 flex items-center justify-between px-4 lg:px-6 flex-shrink-0 border-b border-white/[0.04]">
+    <header className="h-16 flex items-center justify-between px-4 lg:px-6 flex-shrink-0">
       {/* Left: Command Bar Trigger + Wetter */}
       <div className="flex items-center gap-2 min-w-0">
       <button
         onClick={openCommandPalette}
         aria-label="Suche und Befehle öffnen (Strg+K)"
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:bg-white/[0.06] hover:border-white/[0.1] transition-all text-sm text-white/50 hover:text-white/65 max-w-xs"
+        className="flex items-center gap-2 pl-3.5 pr-2.5 h-9 rounded-full bg-white/[0.05] border border-white/[0.07] hover:bg-white/[0.1] transition-all text-sm text-white/55 hover:text-white/80 max-w-xs"
       >
         <Search className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">Suchen...</span>
@@ -88,7 +89,7 @@ export function TopBar({ connected }: TopBarProps) {
       {/* Right: Status + Notifications + Clock + Logout */}
       <div className="flex items-center gap-2">
         {/* Connection Status */}
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+        <div className="flex items-center gap-1.5 px-3 h-9 rounded-full bg-white/[0.05] border border-white/[0.07]">
           {connected ? (
             <>
               <span className="relative flex h-2 w-2">
@@ -109,17 +110,20 @@ export function TopBar({ connected }: TopBarProps) {
         <NotificationDropdown />
 
         {/* Clock */}
-        <span className="text-[12px] font-mono text-white/50 hidden lg:flex items-center px-2 py-1 rounded-lg bg-white/[0.02] border border-white/[0.04]">
+        <span className="text-[12px] font-mono text-white/55 hidden lg:flex items-center px-3 h-9 rounded-full bg-white/[0.05] border border-white/[0.07]">
           {time}
         </span>
 
-        {/* Logout */}
-        <button
-          onClick={handleLogout}
-          className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-all duration-200 text-white/50 hover:text-white/70"
-          title="Abmelden"
-          aria-label="Abmelden"
+        {/* Konto: Avatar führt zu den Einstellungen, daneben Abmelden */}
+        <Link
+          href="/settings"
+          aria-label="Einstellungen"
+          title="Einstellungen"
+          className="w-9 h-9 rounded-full bg-gradient-to-br from-accent-light to-accent flex items-center justify-center text-[12px] font-bold text-white shadow-[0_4px_14px_-3px_rgba(var(--accent-rgb),0.6)] hover:brightness-110 transition"
         >
+          MB
+        </Link>
+        <button onClick={handleLogout} className="icon-btn" title="Abmelden" aria-label="Abmelden">
           <LogOut className="w-4 h-4" />
         </button>
       </div>

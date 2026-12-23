@@ -137,7 +137,7 @@ export function AlertsTab() {
                 {channels.map(channel => (
                   <div key={channel.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-white/[0.05] bg-white/[0.015] px-3 py-2.5">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className={clsx('w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0', channel.type === 'discord' ? 'bg-indigo-500/10' : (channel.type as string) === 'webpush' ? 'bg-emerald-500/10' : 'bg-blue-500/10')}>
+                      <div className={clsx('w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0', channel.type === 'discord' ? 'bg-accent/10' : (channel.type as string) === 'webpush' ? 'bg-emerald-500/10' : 'bg-blue-500/10')}>
                         <span className="text-lg">{channel.type === 'discord' ? '💬' : (channel.type as string) === 'webpush' ? '📱' : '📨'}</span>
                       </div>
                       <div className="min-w-0">

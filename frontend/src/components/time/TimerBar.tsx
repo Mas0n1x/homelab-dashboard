@@ -30,7 +30,7 @@ export function TimerBar() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 60, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-          className="fixed z-30 left-3 right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:left-auto md:right-5 md:bottom-5 md:w-[340px]"
+          className="fixed z-30 left-3 right-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:left-auto md:right-5 md:bottom-24 md:w-[340px]"
         >
           <div className="relative rounded-2xl border border-accent/25 bg-[#0c0c1c]/95 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] overflow-hidden">
             {/* Akzentkante — hebt die Leiste vom Seiteninhalt ab */}

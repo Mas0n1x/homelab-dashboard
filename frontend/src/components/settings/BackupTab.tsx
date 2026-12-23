@@ -84,7 +84,7 @@ export function BackupTab() {
     <>
         <GlassCard>
           <div className="relative z-10">
-            <SectionHeader icon={Clock} tint="bg-indigo-500/10 border-indigo-500/20 text-indigo-400" title="Automatische Backups" desc="Erstellt Backups im gewählten Intervall" />
+            <SectionHeader icon={Clock} tint="bg-accent/10 border-accent/20 text-accent-light" title="Automatische Backups" desc="Erstellt Backups im gewählten Intervall" />
             <SettingRow title="Zeitplan aktiviert" desc="Automatische Sicherung nach Intervall">
               <Toggle on={schedule?.enabled} disabled={scheduleMutation.isPending || !schedule} onClick={() => scheduleMutation.mutate({ enabled: !schedule?.enabled })} />
             </SettingRow>

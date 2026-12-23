@@ -162,8 +162,8 @@ export default function FilesPage() {
         {/* Header */}
         <div className="space-y-3">
           <div>
-            <h1 className="text-xl font-semibold flex items-center gap-2">
-              <FolderOpen className="w-5 h-5 text-cyan-400" />
+            <h1 className="page-title flex items-center gap-3">
+              <span className="page-icon"><FolderOpen className="w-5 h-5" /></span>
               Dateien
             </h1>
             <p className="text-sm text-white/55 mt-0.5 flex items-center gap-1.5">

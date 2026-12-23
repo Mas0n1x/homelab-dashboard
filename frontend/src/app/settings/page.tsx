@@ -45,8 +45,8 @@ export default function SettingsPage() {
     <PageTransition>
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold flex items-center gap-2">
-          <Settings className="w-5 h-5 text-white/65" />
+        <h1 className="page-title flex items-center gap-3">
+          <span className="page-icon"><Settings className="w-5 h-5" /></span>
           Einstellungen
         </h1>
         <p className="text-sm text-white/55 mt-0.5">Fleet, Alerts, Backups & Account</p>

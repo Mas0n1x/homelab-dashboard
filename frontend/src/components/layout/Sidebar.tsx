@@ -7,9 +7,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
-  Activity, Box, Mail, Settings, ChevronLeft, ChevronRight,
+  Activity, Box, Mail, Settings,
   Server, Terminal, FileText, Wrench, LayoutDashboard, ChevronDown, FolderOpen,
   Cpu,
   ListChecks,
@@ -101,232 +101,138 @@ export function Sidebar() {
   const pathname = usePathname();
   const { servers } = useServerStore();
   const badgeFor = useNavBadges();
-  const [collapsed, setCollapsed] = useState(false);
+  const [open, setOpen] = useState(false);
   const [expandedServers, setExpandedServers] = useState<Record<string, boolean>>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // Load collapsed state from localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem('sidebar-collapsed');
-    if (saved === 'true') setCollapsed(true);
-  }, []);
-
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    localStorage.setItem('sidebar-collapsed', String(next));
-    // Der AppShell hört darauf, statt localStorage im Takt abzufragen.
-    window.dispatchEvent(new Event('sidebar-collapsed-changed'));
+  // Beim Überfahren kurz warten (kein Aufflackern beim Vorbeiwischen), beim Verlassen etwas später schließen.
+  const planen = (ziel: boolean, ms: number) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(ziel), ms);
   };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // Nach einem Seitenwechsel schließt das Panel — die Leiste soll nicht über dem Inhalt kleben.
+  useEffect(() => { clearTimeout(timer.current); setOpen(false); }, [pathname]);
 
-  const toggleServer = (id: string) => {
-    setExpandedServers(prev => ({ ...prev, [id]: !prev[id] }));
-  };
-
+  const toggleServer = (id: string) => setExpandedServers(prev => ({ ...prev, [id]: !prev[id] }));
   const isActive = (href: string) => pathname === href;
   const isServerActive = (serverId: string) => pathname.startsWith(`/server/${serverId}`);
 
   return (
     <>
-      {/* Desktop Sidebar */}
+      {/* Desktop: schwebende Icon-Leiste, die beim Überfahren zum Panel aufklappt (überlagert den Inhalt, schiebt ihn nicht) */}
       <aside
-        className={clsx(
-          'hidden md:flex flex-col fixed left-0 top-0 bottom-0 z-50 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-          collapsed ? 'w-[68px]' : 'w-[260px]'
-        )}
+        className="hidden md:block fixed left-3 top-3 bottom-3 z-50 w-[60px]"
+        onMouseEnter={() => planen(true, 90)}
+        onMouseLeave={() => planen(false, 160)}
+        onFocus={() => planen(true, 0)}
+        onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) planen(false, 80); }}
       >
-        {/* Glass background */}
-        <div className="absolute inset-0 sidebar-glass" />
-        {/* Right border gradient */}
-        <div className="absolute right-0 top-0 bottom-0 w-px bg-gradient-to-b from-white/[0.08] via-white/[0.04] to-transparent" />
-
-        <div className="relative z-10 flex flex-col h-full">
-          {/* Logo Area */}
-          <div className="flex items-center h-16 px-4 flex-shrink-0">
-            <Link href="/" className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-accent/20 border border-accent/25 flex items-center justify-center flex-shrink-0 sidebar-logo-glow">
-                <Activity className="w-5 h-5 text-accent-light" />
-              </div>
-              <AnimatePresence>
-                {!collapsed && (
-                  <motion.span
-                    initial={{ opacity: 0, width: 0 }}
-                    animate={{ opacity: 1, width: 'auto' }}
-                    exit={{ opacity: 0, width: 0 }}
-                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="text-base font-semibold whitespace-nowrap overflow-hidden"
-                  >
-                    Masons Control Center
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </Link>
-          </div>
-
-          {/* Separator */}
-          <div className="mx-3 h-px bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
-
-          {/* Scrollable nav content */}
-          <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2 space-y-1 scrollbar-hide">
-            {/* Fleet Home */}
-            <SidebarLink
-              href="/"
-              icon={<LayoutDashboard className="w-4 h-4" />}
-              label="Fleet"
-              active={pathname === '/'}
-              collapsed={collapsed}
-            />
-
-            {/* Separator */}
-            <div className="!my-3 mx-1 h-px bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
-
-            {/* Servers Section */}
-            {!collapsed && (
-              <div className="px-2 mb-1">
-                <span className="text-[11px] uppercase tracking-widest text-white/50 font-medium">Server</span>
-              </div>
-            )}
-
-            {servers.map(server => (
-              <div key={server.id}>
-                <button
-                  onClick={() => collapsed ? undefined : toggleServer(server.id)}
-                  className={clsx(
-                    'w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-all duration-200 group',
-                    isServerActive(server.id)
-                      ? 'bg-white/[0.08] text-white'
-                      : 'text-white/65 hover:text-white/80 hover:bg-white/[0.04]'
-                  )}
-                  title={collapsed ? server.name : undefined}
-                  aria-expanded={!!expandedServers[server.id]}
-                  aria-label={`${server.name}: Unterpunkte ${expandedServers[server.id] ? 'einklappen' : 'anzeigen'}`}
-                >
-                  {/* Status dot */}
-                  <div className="relative flex-shrink-0">
-                    <Server className="w-4 h-4" />
-                    <span
-                      className={clsx(
-                        'absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#0a0a1a]',
-                        istErreichbar(server.status)
-                          ? 'bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.6)]'
-                          : 'bg-red-400 shadow-[0_0_6px_rgba(239,68,68,0.6)]'
-                      )}
-                    />
-                  </div>
-                  {!collapsed && (
-                    <>
-                      <span className="flex-1 text-left truncate text-[13px]">{server.name}</span>
-                      <ChevronDown
-                        className={clsx(
-                          'w-3 h-3 text-white/50 transition-transform duration-200',
-                          expandedServers[server.id] && 'rotate-180'
-                        )}
-                      />
-                    </>
-                  )}
-                </button>
-
-                {/* Server sub-nav */}
-                <AnimatePresence>
-                  {!collapsed && expandedServers[server.id] && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <div className="ml-4 pl-3 border-l border-white/[0.06] mt-1 space-y-0.5">
-                        {SERVER_SUB_NAV.map(sub => {
-                          const href = sub.href(server.id);
-                          return (
-                            <Link
-                              key={href}
-                              href={href}
-                              className={clsx(
-                                'flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12px] transition-all duration-200',
-                                isActive(href)
-                                  ? 'bg-white/[0.08] text-white'
-                                  : 'text-white/55 hover:text-white/70 hover:bg-white/[0.04]'
-                              )}
-                            >
-                              {sub.icon}
-                              <span>{sub.label}</span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            ))}
-
-            {/* Separator */}
-            <div className="!my-3 mx-1 h-px bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
-
-            {/* Werkzeug-Gruppen */}
-            {NAV_GROUPS.map(group => (
-              <div key={group.label} className="space-y-1">
-                {!collapsed ? (
-                  <div className="px-2 pt-2 mb-1">
-                    <span className="text-[11px] uppercase tracking-widest text-white/50 font-medium">{group.label}</span>
-                  </div>
-                ) : (
-                  <div className="!my-2 mx-2 h-px bg-white/[0.06]" />
-                )}
-                {group.items.map(item => (
-                  <SidebarLink
-                    key={item.href}
-                    href={item.href}
-                    icon={item.icon}
-                    label={item.label}
-                    active={pathname === item.href || pathname.startsWith(item.href + '/')}
-                    collapsed={collapsed}
-                    badge={badgeFor(item.href)}
-                  />
-                ))}
-              </div>
-            ))}
-
-            {/* Separator */}
-            <div className="!my-3 mx-1 h-px bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
-
-            {/* System Section */}
-            {!collapsed && (
-              <div className="px-2 mb-1">
-                <span className="text-[11px] uppercase tracking-widest text-white/50 font-medium">System</span>
-              </div>
-            )}
-
-            {SYSTEM_NAV.map(item => (
-              <SidebarLink
-                key={item.href}
-                href={item.href}
-                icon={item.icon}
-                label={item.label}
-                active={pathname === item.href}
-                collapsed={collapsed}
-              />
-            ))}
-          </nav>
-
-          {/* Collapse toggle */}
-          <div className="flex-shrink-0 p-2 border-t border-white/[0.04]">
+        <div
+          className={clsx(
+            'rail-panel absolute left-0 top-0 bottom-0 rounded-[28px] overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+            open ? 'w-[248px]' : 'w-[60px]'
+          )}
+        >
+          <div className="flex flex-col h-full">
+            {/* Logo — Klick klappt auf (für Touch-Geräte ohne Hover) */}
             <button
-              onClick={toggleCollapsed}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-white/50 hover:text-white/70 hover:bg-white/[0.04] transition-all duration-200 text-sm"
-              title={collapsed ? 'Sidebar erweitern' : 'Sidebar einklappen'}
-              aria-label={collapsed ? 'Sidebar erweitern' : 'Sidebar einklappen'}
+              onClick={() => { clearTimeout(timer.current); setOpen(o => !o); }}
+              aria-label={open ? 'Navigation einklappen' : 'Navigation ausklappen'}
+              className="flex items-center h-16 px-2 flex-shrink-0 text-left"
             >
-              {collapsed ? (
-                <ChevronRight className="w-4 h-4" />
-              ) : (
-                <>
-                  <ChevronLeft className="w-4 h-4" />
-                  <span className="text-xs">Einklappen</span>
-                </>
-              )}
+              <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-accent-light to-accent flex items-center justify-center flex-shrink-0 shadow-[0_6px_20px_-4px_rgba(var(--accent-rgb),0.65)]">
+                <Activity className="w-5 h-5 text-white" />
+              </span>
+              <span className={clsx('ml-3 text-[15px] font-semibold whitespace-nowrap transition-opacity duration-200', open ? 'opacity-100' : 'opacity-0')}>
+                Control Center
+              </span>
             </button>
+
+            <nav className="flex-1 overflow-y-auto overflow-x-hidden pb-2 px-2 scrollbar-hide">
+              <RailLink href="/" icon={<LayoutDashboard className="w-[18px] h-[18px]" />} label="Fleet" active={pathname === '/'} open={open} />
+
+              <RailHeading label="Server" open={open} />
+              {servers.map(server => (
+                <div key={server.id}>
+                  <RailItem
+                    open={open}
+                    label={server.name}
+                    active={isServerActive(server.id)}
+                    title={server.name}
+                    onClick={open ? () => toggleServer(server.id) : undefined}
+                    href={open ? undefined : `/server/${server.id}`}
+                    icon={
+                      <span className="relative">
+                        <Server className="w-[18px] h-[18px]" />
+                        <span
+                          className={clsx(
+                            'absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#0e0e14]',
+                            istErreichbar(server.status)
+                              ? 'bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.6)]'
+                              : 'bg-red-400 shadow-[0_0_6px_rgba(239,68,68,0.6)]'
+                          )}
+                        />
+                      </span>
+                    }
+                    trailing={<ChevronDown className={clsx('w-3.5 h-3.5 text-white/50 transition-transform duration-200', expandedServers[server.id] && 'rotate-180')} />}
+                    ariaExpanded={open ? !!expandedServers[server.id] : undefined}
+                  />
+                  <AnimatePresence>
+                    {open && expandedServers[server.id] && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="ml-6 pl-3 border-l border-white/[0.08] my-1 space-y-0.5">
+                          {SERVER_SUB_NAV.map(sub => {
+                            const href = sub.href(server.id);
+                            return (
+                              <Link
+                                key={href}
+                                href={href}
+                                className={clsx(
+                                  'flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[12px] transition-colors',
+                                  isActive(href) ? 'bg-white/[0.1] text-white' : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
+                                )}
+                              >
+                                {sub.icon}
+                                <span>{sub.label}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              ))}
+
+              {NAV_GROUPS.map(group => (
+                <div key={group.label}>
+                  <RailHeading label={group.label} open={open} />
+                  {group.items.map(item => (
+                    <RailLink
+                      key={item.href}
+                      href={item.href}
+                      icon={item.icon}
+                      label={item.label}
+                      active={pathname === item.href || pathname.startsWith(item.href + '/')}
+                      open={open}
+                      badge={badgeFor(item.href)}
+                    />
+                  ))}
+                </div>
+              ))}
+
+              <RailHeading label="System" open={open} />
+              {SYSTEM_NAV.map(item => (
+                <RailLink key={item.href} href={item.href} icon={item.icon} label={item.label} active={pathname === item.href} open={open} />
+              ))}
+            </nav>
           </div>
         </div>
       </aside>
@@ -337,69 +243,56 @@ export function Sidebar() {
   );
 }
 
-function SidebarLink({
-  href,
-  icon,
-  label,
-  active,
-  collapsed,
-  badge,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  label: string;
-  active: boolean;
-  collapsed: boolean;
-  badge?: number;
-}) {
+/** Gruppenüberschrift: eingeklappt ein feiner Strich, aufgeklappt der Name — gleiche Höhe, damit nichts springt. */
+function RailHeading({ label, open }: { label: string; open: boolean }) {
   return (
-    <Link
-      href={href}
-      className={clsx(
-        'relative flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-all duration-200',
-        active
-          ? 'bg-white/[0.08] text-white'
-          : 'text-white/65 hover:text-white/80 hover:bg-white/[0.04]'
-      )}
-      title={collapsed ? label : undefined}
-    >
-      {active && (
-        <motion.div
-          layoutId="sidebar-active"
-          className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full bg-accent-light"
-          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-        />
-      )}
-      <span className="flex-shrink-0 relative">
+    <div className="relative h-7 mt-1 flex items-end px-3 pb-1">
+      <span className={clsx('absolute left-3 right-3 top-1/2 h-px bg-white/[0.09] transition-opacity duration-200', open ? 'opacity-0' : 'opacity-100')} />
+      <span className={clsx('text-[10.5px] uppercase tracking-[0.14em] text-white/45 font-medium whitespace-nowrap transition-opacity duration-200', open ? 'opacity-100' : 'opacity-0')}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+const RAIL_ITEM = 'relative flex items-center w-full h-11 rounded-2xl text-[13px] transition-colors duration-150';
+const railTon = (active: boolean) => active
+  ? 'bg-accent/[0.18] text-accent-light'
+  : 'text-white/65 hover:text-white hover:bg-white/[0.07]';
+
+/** Eintrag der Leiste: Symbol in fester 44-px-Zelle (bleibt beim Aufklappen an Ort und Stelle), Beschriftung blendet ein. */
+function RailItem({ icon, label, open, active, badge, trailing, href, onClick, title, ariaExpanded }: {
+  icon: React.ReactNode; label: string; open: boolean; active: boolean; badge?: number;
+  trailing?: React.ReactNode; href?: string; onClick?: () => void; title?: string; ariaExpanded?: boolean;
+}) {
+  const inhalt = (
+    <>
+      <span className="w-11 h-11 flex items-center justify-center flex-shrink-0 relative">
         {icon}
-        {/* Eingeklappt hat die Beschriftung keinen Platz — dann klebt der
-            Zähler am Symbol, sonst steht er rechts in der Zeile. */}
-        {collapsed && !!badge && badge > 0 && (
-          <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-accent text-[10px] font-bold text-white flex items-center justify-center tabular-nums">
+        {!open && !!badge && badge > 0 && (
+          <span className="absolute top-1 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-accent text-[10px] font-bold text-white flex items-center justify-center tabular-nums">
             {badge > 99 ? '99+' : badge}
           </span>
         )}
       </span>
-      <AnimatePresence>
-        {!collapsed && (
-          <motion.span
-            initial={{ opacity: 0, width: 0 }}
-            animate={{ opacity: 1, width: 'auto' }}
-            exit={{ opacity: 0, width: 0 }}
-            transition={{ duration: 0.15 }}
-            className="whitespace-nowrap overflow-hidden text-[13px]"
-          >
-            {label}
-          </motion.span>
-        )}
-      </AnimatePresence>
-      {!collapsed && !!badge && badge > 0 && (
-        <span className="ml-auto flex-shrink-0 min-w-[18px] h-[18px] px-1.5 rounded-full bg-accent/20 border border-accent/30 text-[11px] font-semibold text-accent-light flex items-center justify-center tabular-nums">
+      <span className={clsx('flex-1 min-w-0 text-left truncate whitespace-nowrap transition-opacity duration-200', open ? 'opacity-100' : 'opacity-0')}>{label}</span>
+      {open && !!badge && badge > 0 && (
+        <span className="mr-3 flex-shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-accent/25 text-[11px] font-semibold text-accent-light flex items-center justify-center tabular-nums">
           {badge > 99 ? '99+' : badge}
         </span>
       )}
-    </Link>
+      {open && trailing && <span className="mr-3 flex-shrink-0">{trailing}</span>}
+    </>
   );
+  const klasse = clsx(RAIL_ITEM, railTon(active));
+  if (href) return <Link href={href} className={klasse} title={title ?? (open ? undefined : label)}>{inhalt}</Link>;
+  return <button onClick={onClick} className={klasse} title={title} aria-expanded={ariaExpanded} aria-label={label}>{inhalt}</button>;
+}
+
+function RailLink({ href, icon, label, active, open, badge }: {
+  href: string; icon: React.ReactNode; label: string; active: boolean; open: boolean; badge?: number;
+}) {
+  return <RailItem href={href} icon={icon} label={label} open={open} active={active} badge={badge} />;
 }
 
 function MobileBottomNav({ pathname }: { pathname: string }) {
@@ -437,9 +330,8 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
 
   return (
     <>
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-white/[0.06]">
-        <div className="absolute inset-0 sidebar-glass" />
-        <div className="relative z-10 grid grid-cols-5 items-center h-16 pb-[env(safe-area-inset-bottom)]">
+      <nav className="md:hidden fixed left-3 right-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 rounded-[28px] overflow-hidden dock">
+        <div className="relative z-10 grid grid-cols-5 items-center h-16">
           {MOBILE_NAV.map(item => {
             const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
             return (

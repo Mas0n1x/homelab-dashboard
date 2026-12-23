@@ -52,7 +52,7 @@ export function ContainerComparison() {
         {/* Legend */}
         <div className="flex items-center gap-4 mb-3">
           <span className="flex items-center gap-1.5 text-[11px] text-white/55">
-            <span className="w-2 h-2 rounded-full bg-indigo-500" /> CPU %
+            <span className="w-2 h-2 rounded-full bg-accent" /> CPU %
           </span>
           <span className="flex items-center gap-1.5 text-[11px] text-white/55">
             <span className="w-2 h-2 rounded-full bg-emerald-500" /> RAM (MB)
@@ -66,7 +66,7 @@ export function ContainerComparison() {
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs text-white/70 truncate max-w-[150px]">{container.name.replace(/^\//, '')}</span>
                 <div className="flex items-center gap-3 text-[11px] font-mono">
-                  <span className="text-indigo-400">{zahl(container.cpu, 1)}%</span>
+                  <span className="text-accent-light">{zahl(container.cpu, 1)}%</span>
                   <span className="text-emerald-400">{formatMB(container.memUsage)} MB</span>
                 </div>
               </div>
@@ -74,7 +74,7 @@ export function ContainerComparison() {
                 {/* CPU Bar */}
                 <div className="flex-1 h-2 rounded-full bg-white/[0.03] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-indigo-400 transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-accent to-accent-light transition-all duration-500"
                     style={{ width: `${Math.max((container.cpu / maxCpu) * 100, 1)}%` }}
                   />
                 </div>
@@ -93,7 +93,7 @@ export function ContainerComparison() {
         {/* Summary */}
         <div className="mt-4 pt-3 border-t border-white/[0.04] grid grid-cols-3 gap-3 text-center">
           <div>
-            <span className="text-xs font-bold text-indigo-400 block">
+            <span className="text-xs font-bold text-accent-light block">
               {zahl(sorted.reduce((s, c) => s + c.cpu, 0), 1)}%
             </span>
             <span className="text-[10px] text-white/50">CPU Gesamt</span>

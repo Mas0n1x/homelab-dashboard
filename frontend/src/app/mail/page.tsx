@@ -93,11 +93,11 @@ export default function MailPage() {
       <PageTransition>
         <div className="flex items-center justify-between mb-4 gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-accent/15 border border-accent/20 flex items-center justify-center flex-shrink-0">
-              <MailIcon className="w-4.5 h-4.5 text-accent-light" />
+            <div className="page-icon">
+              <MailIcon className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold leading-none">Mail</h1>
+              <h1 className="page-title">Mail</h1>
               <p className="text-xs text-white/55 mt-1 truncate">
                 {overview?.accounts.length ?? 0} Postfächer
                 {totalUnread > 0 && ` · ${totalUnread} ungelesen`}

@@ -87,7 +87,7 @@ export function CleanupCard() {
                 return (
                   <div key={g.key} className="rounded-xl border border-white/[0.05] bg-white/[0.015] px-3 py-2.5">
                     <div className="flex items-center gap-3">
-                      <input type="checkbox" className="accent-indigo-500 w-4 h-4" checked={auswahl[g.key]} disabled={d.count === 0}
+                      <input type="checkbox" className="accent-[var(--accent-color)] w-4 h-4" checked={auswahl[g.key]} disabled={d.count === 0}
                         onChange={e => setAuswahl(a => ({ ...a, [g.key]: e.target.checked }))} />
                       <button onClick={() => setOffen(auf ? null : g.key)} disabled={d.count === 0} className="flex-1 min-w-0 flex items-center gap-2 text-left disabled:opacity-50">
                         <div className="min-w-0 flex-1">

@@ -50,11 +50,11 @@ export default function BotsOverviewPage() {
         {/* Header */}
         <div className="flex items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-accent/15 border border-accent/25 flex items-center justify-center flex-shrink-0">
-              <Bot className="w-5 h-5 text-accent-light" />
+            <div className="page-icon">
+              <Bot className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-semibold">Discord-Bots</h1>
+              <h1 className="page-title">Discord-Bots</h1>
               <p className="text-[12px] sm:text-sm text-white/55 truncate">Zentrale Steuerung aller Bots an einem Ort.</p>
             </div>
           </div>

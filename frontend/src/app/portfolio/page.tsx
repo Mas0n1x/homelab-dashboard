@@ -106,47 +106,36 @@ export default function PortfolioPage() {
         }
       />
 
-      {/* Stat Cards */}
+      {/* Kennzahlen als farbige Kacheln (V45) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <GlassCard delay={0.05} glow="indigo" hover>
+        <div className="tile tile-magenta">
           <div className="flex items-center justify-between mb-2">
-            <span className="stat-label">Projekte</span>
-            <FileText className="w-4 h-4 text-accent-light/50" />
+            <span className="tile-label">Projekte</span>
+            <FileText className="w-4 h-4 opacity-60" />
           </div>
-          <span className="stat-value text-accent-light">
-            <AnimatedNumber value={stats?.projects || 0} />
-          </span>
-        </GlassCard>
-
-        <GlassCard delay={0.1} glow="cyan" hover>
+          <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.projects || 0} /></span>
+        </div>
+        <div className="tile tile-blue">
           <div className="flex items-center justify-between mb-2">
-            <span className="stat-label">Kunden</span>
-            <Users className="w-4 h-4 text-cyan-400/50" />
+            <span className="tile-label">Kunden</span>
+            <Users className="w-4 h-4 opacity-60" />
           </div>
-          <span className="stat-value text-cyan-400">
-            <AnimatedNumber value={stats?.customers || 0} />
-          </span>
-        </GlassCard>
-
-        <GlassCard delay={0.15} hover>
+          <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.customers || 0} /></span>
+        </div>
+        <div className="tile tile-orange">
           <div className="flex items-center justify-between mb-2">
-            <span className="stat-label">Offene Anfragen</span>
-            <ArrowUpRight className="w-4 h-4 text-amber-400/50" />
+            <span className="tile-label">Offene Anfragen</span>
+            <ArrowUpRight className="w-4 h-4 opacity-60" />
           </div>
-          <span className="stat-value text-amber-400">
-            <AnimatedNumber value={stats?.openRequests || 0} />
-          </span>
-        </GlassCard>
-
-        <GlassCard delay={0.2} glow="emerald" hover>
+          <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.openRequests || 0} /></span>
+        </div>
+        <div className="tile tile-green">
           <div className="flex items-center justify-between mb-2">
-            <span className="stat-label">Umsatz</span>
-            <CreditCard className="w-4 h-4 text-emerald-400/50" />
+            <span className="tile-label">Umsatz</span>
+            <CreditCard className="w-4 h-4 opacity-60" />
           </div>
-          <span className="text-2xl font-bold text-emerald-400">
-            {formatCurrency(stats?.totalRevenue || 0)}
-          </span>
-        </GlassCard>
+          <span className="text-3xl font-bold tabular-nums">{formatCurrency(stats?.totalRevenue || 0)}</span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

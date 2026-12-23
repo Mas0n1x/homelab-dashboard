@@ -175,7 +175,7 @@ export function MailAdmin() {
       {/* DNS Info */}
       <div className="glass-card p-4">
         <div className="flex items-center gap-2 mb-4">
-          <Shield className="w-4 h-4 text-indigo-400" />
+          <Shield className="w-4 h-4 text-accent-light" />
           <h3 className="text-sm font-semibold">DNS-Konfiguration</h3>
           <select
             value={dkimDomain}

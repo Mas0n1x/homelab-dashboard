@@ -55,7 +55,7 @@ export function GreetingHeader({ containersRunning, cpuPercent }: GreetingHeader
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         className="text-2xl sm:text-3xl font-bold"
       >
-        <span className="text-gradient">{greeting}</span>
+        {greeting}, <span className="text-gradient">Mason</span>
       </motion.h1>
       <motion.p
         initial={{ opacity: 0 }}

@@ -252,8 +252,9 @@ export default function StatusPage() {
         {/* Kopfzeile */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold">
-              Service <span className="text-gradient">Status</span>
+            <h1 className="page-title flex items-center gap-3">
+              <span className="page-icon"><Activity className="w-5 h-5" /></span>
+              Service Status
             </h1>
             <p className="text-sm text-white/55 mt-1">
               Dienste erscheinen automatisch beim Deploy und verschwinden, sobald sie vom Server sind

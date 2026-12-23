@@ -29,7 +29,7 @@ interface Template {
 const CAT_COLORS: Record<string, string> = {
   Web: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
   Datenbank: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-  Management: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
+  Management: 'text-accent-light bg-accent/10 border-accent/20',
   Monitoring: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
   Netzwerk: 'text-purple-400 bg-purple-500/10 border-purple-500/20',
   Allgemein: 'text-white/55 bg-white/[0.04] border-white/10',

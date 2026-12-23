@@ -179,8 +179,8 @@ export default function LogsPage() {
       <div className="space-y-3 flex-shrink-0">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-semibold flex items-center gap-2">
-              <FileText className="w-5 h-5 text-emerald-400" />
+            <h1 className="page-title flex items-center gap-3">
+              <span className="page-icon"><FileText className="w-5 h-5" /></span>
               Log Viewer
             </h1>
             <p className="text-sm text-white/55 mt-0.5 flex items-center gap-2">

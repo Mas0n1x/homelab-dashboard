@@ -74,7 +74,7 @@ export function MailSetup({ isModal = false, onClose }: MailSetupProps) {
             onClick={() => setProvider(id)}
             className={`py-2 rounded-lg text-sm border transition-colors ${
               provider === id
-                ? 'bg-indigo-500/20 border-indigo-400/40 text-white'
+                ? 'bg-accent/20 border-accent/40 text-white'
                 : 'border-white/10 text-white/60 hover:bg-white/5'
             }`}
           >
@@ -155,12 +155,12 @@ export function MailSetup({ isModal = false, onClose }: MailSetupProps) {
 
   return (
     <div className="max-w-7xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">Mail</h1>
+      <h1 className="page-title mb-6">Mail</h1>
       <div className="max-w-md mx-auto">
         <div className="glass-card p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="p-3 rounded-xl bg-indigo-500/15">
-              <Mail className="w-6 h-6 text-indigo-400" />
+            <div className="p-3 rounded-xl bg-accent/15">
+              <Mail className="w-6 h-6 text-accent-light" />
             </div>
             <div>
               <h2 className="text-lg font-semibold">Mail-Konto verbinden</h2>

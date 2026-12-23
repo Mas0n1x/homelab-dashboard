@@ -29,7 +29,7 @@ interface TreemapItem {
 
 const TYPE_COLORS = {
   container: { bg: 'bg-cyan-500', text: 'text-cyan-300' },
-  image: { bg: 'bg-indigo-500', text: 'text-indigo-300' },
+  image: { bg: 'bg-accent', text: 'text-accent-light' },
   volume: { bg: 'bg-emerald-500', text: 'text-emerald-300' },
   cache: { bg: 'bg-amber-500', text: 'text-amber-300' },
 };

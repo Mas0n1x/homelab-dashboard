@@ -53,7 +53,7 @@ export function AccountTab() {
     <>
       <GlassCard>
         <div className="relative z-10">
-          <SectionHeader icon={Shield} tint="bg-indigo-500/10 border-indigo-500/20 text-indigo-400" title="Passwort ändern" desc="Nach der Änderung wirst du neu angemeldet" />
+          <SectionHeader icon={Shield} tint="bg-accent/10 border-accent/20 text-accent-light" title="Passwort ändern" desc="Nach der Änderung wirst du neu angemeldet" />
           <div className="space-y-4 max-w-xl">
             <div>
               <label className="text-xs text-white/55 block mb-1.5">Aktuelles Passwort</label>

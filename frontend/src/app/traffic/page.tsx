@@ -84,7 +84,7 @@ export default function TrafficPage() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2.5"><Globe className="w-6 h-6 text-cyan-400" /> Traffic</h1>
+            <h1 className="page-title flex items-center gap-3"><span className="page-icon"><Globe className="w-5 h-5" /></span> Traffic</h1>
             <p className="text-sm text-white/55 mt-1">Cloudflare-Analytics deiner Domains</p>
           </div>
           <div className="flex items-center gap-1 bg-white/[0.03] rounded-xl p-1">
@@ -117,10 +117,10 @@ export default function TrafficPage() {
           <>
             {/* Gesamt */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="glass-card rounded-2xl p-5"><Stat icon={<Activity className="w-5 h-5" />} label="Requests gesamt" value={fmtNum(totals.requests)} /></div>
-              <div className="glass-card rounded-2xl p-5"><Stat icon={<Database className="w-5 h-5" />} label="Bandbreite" value={fmtBytes(totals.bytes)} /></div>
-              <div className="glass-card rounded-2xl p-5"><Stat icon={<Users className="w-5 h-5" />} label="Besucher" value={fmtNum(totals.uniques)} /></div>
-              <div className="glass-card rounded-2xl p-5"><Stat icon={<ShieldAlert className="w-5 h-5" />} label="Bedrohungen" value={fmtNum(totals.threats)} /></div>
+              <div className="tile tile-violet"><div className="flex items-center justify-between mb-2"><span className="tile-label">Requests gesamt</span><Activity className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.requests)}</span></div>
+              <div className="tile tile-teal"><div className="flex items-center justify-between mb-2"><span className="tile-label">Bandbreite</span><Database className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtBytes(totals.bytes)}</span></div>
+              <div className="tile tile-blue"><div className="flex items-center justify-between mb-2"><span className="tile-label">Besucher</span><Users className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.uniques)}</span></div>
+              <div className="tile tile-orange"><div className="flex items-center justify-between mb-2"><span className="tile-label">Bedrohungen</span><ShieldAlert className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.threats)}</span></div>
             </div>
 
             {/* Pro Domain */}

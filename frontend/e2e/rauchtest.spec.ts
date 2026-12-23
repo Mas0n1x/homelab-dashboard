@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 import { mockApi } from './api';
 
 const SEITEN = [
-  { pfad: '/', titel: /Fleet/ },
+  { pfad: '/', titel: /Gute(n)? (Morgen|Tag|Abend|Nacht)/ },
   { pfad: '/docker', titel: /Docker/i },
   { pfad: '/mail', titel: /Mail/ },
   { pfad: '/tasks', titel: /Aufgaben/ },

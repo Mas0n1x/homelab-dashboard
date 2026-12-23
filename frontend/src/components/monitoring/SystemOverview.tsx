@@ -17,7 +17,7 @@ interface SystemOverviewProps {
 
 function ProgressBar({ value, color }: { value: number; color: string }) {
   const colorClass =
-    color === 'indigo' ? 'from-indigo-500 to-indigo-400' :
+    color === 'indigo' ? 'from-accent to-accent-light' :
     color === 'purple' ? 'from-purple-500 to-purple-400' :
     color === 'cyan' ? 'from-cyan-500 to-cyan-400' :
     color === 'amber' ? 'from-amber-500 to-amber-400' :

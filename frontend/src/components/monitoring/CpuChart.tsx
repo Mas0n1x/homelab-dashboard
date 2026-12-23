@@ -40,7 +40,7 @@ export function CpuChart({ cpuTotal }: CpuChartProps) {
             <AnimatedNumber value={cpuTotal} decimals={1} suffix="%" />
           </p>
         </div>
-        <div className="w-3 h-3 rounded-full bg-indigo-400 animate-pulse-dot" />
+        <div className="w-3 h-3 rounded-full bg-accent-light animate-pulse-dot" />
       </div>
       <div className="h-[160px]">
         <ResponsiveContainer width="100%" height="100%">

@@ -174,9 +174,9 @@ export function ServiceDetail({ service }: { service: Service }) {
             <div className="grid grid-cols-2 gap-3">
               <div className="p-2 rounded-lg bg-white/[0.02]">
                 <div className="flex items-center gap-1.5 mb-1.5">
-                  <Cpu className="w-3 h-3 text-indigo-400/60" />
+                  <Cpu className="w-3 h-3 text-accent-light/60" />
                   <span className="text-[11px] text-white/55">CPU Verlauf</span>
-                  <span className="text-[11px] font-mono text-indigo-400 ml-auto">{zahl(stat.cpu, 1)}%</span>
+                  <span className="text-[11px] font-mono text-accent-light ml-auto">{zahl(stat.cpu, 1)}%</span>
                 </div>
                 {cpuH.length >= 2 ? (
                   <Sparkline data={cpuH} color="#818cf8" />

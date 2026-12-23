@@ -8,7 +8,8 @@
 import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { ServerTable } from '@/components/fleet/ServerTable';
-import { FleetSummaryBar } from '@/components/fleet/FleetSummaryBar';
+import { HeroTiles } from '@/components/dashboard/HeroTiles';
+import { GreetingHeader } from '@/components/dashboard/GreetingHeader';
 import { FleetBentoGrid } from '@/components/fleet/FleetBentoGrid';
 import { AttentionCenter } from '@/components/dashboard/AttentionCenter';
 import { RequestsWidget } from '@/components/dashboard/RequestsWidget';
@@ -38,15 +39,13 @@ export default function FleetOverviewPage() {
   return (
     <PageTransition>
       <div className="space-y-6">
-        {/* Kopf: das Wetter wohnt in der Kopfleiste — hier gehört die Bühne der Flotte. */}
-        <h1 className="text-2xl font-bold tracking-tight">
-          Fleet <span className="text-gradient">Übersicht</span>
-        </h1>
+        {/* Kopf: Begrüßung; das Wetter wohnt in der Kopfleiste. */}
+        <GreetingHeader />
 
-        {/* Status-Band: „läuft alles?" und die Flotten-Kennzahlen als zusammengehörige Einheit. */}
-        <div className="space-y-2">
+        {/* Status-Band: „läuft alles?" und darunter die farbigen Flotten-Kacheln. */}
+        <div className="space-y-4">
           <AttentionCenter />
-          <FleetSummaryBar />
+          <HeroTiles />
         </div>
 
         {/* Ab xl: Flotte links, schmale Seitenspalte (Business) rechts. Darunter bleibt es eine Spalte —

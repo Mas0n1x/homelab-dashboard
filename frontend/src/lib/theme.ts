@@ -12,6 +12,7 @@ export interface ThemeSettings {
 }
 
 export const ACCENT_PRESETS = [
+  { name: 'Orange', color: '#f97316', bg: 'bg-orange-500' },
   { name: 'Indigo', color: '#6366f1', bg: 'bg-indigo-500' },
   { name: 'Emerald', color: '#10b981', bg: 'bg-emerald-500' },
   { name: 'Cyan', color: '#06b6d4', bg: 'bg-cyan-500' },
@@ -23,7 +24,7 @@ export const ACCENT_PRESETS = [
 ];
 
 export const DEFAULT_THEME: ThemeSettings = {
-  accentColor: '#6366f1',
+  accentColor: '#f97316',
   orbsEnabled: true,
   orbIntensity: 50,
   blurStrength: 16,
@@ -52,6 +53,7 @@ export function applyTheme(settings: ThemeSettings) {
   const b = parseInt(hex.slice(5, 7), 16);
   root.style.setProperty('--accent-light', `rgb(${Math.min(r + 30, 255)}, ${Math.min(g + 30, 255)}, ${Math.min(b + 30, 255)})`);
   root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
+  root.style.setProperty('--accent-light-rgb', `${Math.min(r + 30, 255)}, ${Math.min(g + 30, 255)}, ${Math.min(b + 30, 255)}`);
 }
 
 export function saveTheme(settings: ThemeSettings) {

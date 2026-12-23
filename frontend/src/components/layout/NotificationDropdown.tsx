@@ -47,7 +47,7 @@ export function NotificationDropdown() {
     <div ref={dropdownRef} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="relative p-2 rounded-lg hover:bg-white/[0.06] transition-colors"
+        className="icon-btn relative"
         aria-label="Benachrichtigungen"
         aria-expanded={open}
       >

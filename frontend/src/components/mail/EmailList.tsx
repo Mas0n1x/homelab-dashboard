@@ -242,7 +242,7 @@ export function EmailList({ folders }: EmailListProps) {
               >
                 {/* Unread indicator */}
                 <div className="w-2 shrink-0">
-                  {!isRead && <div className="w-2 h-2 rounded-full bg-indigo-400" />}
+                  {!isRead && <div className="w-2 h-2 rounded-full bg-accent-light" />}
                 </div>
 
                 {/* Content */}

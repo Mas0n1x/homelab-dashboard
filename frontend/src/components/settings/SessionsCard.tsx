@@ -42,7 +42,7 @@ export function SessionsCard() {
       <div className="relative z-10">
         <SectionHeader
           icon={MonitorSmartphone}
-          tint="bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
+          tint="bg-accent/10 border-accent/20 text-accent-light"
           title="Angemeldete Geräte"
           desc={isLoading ? 'Lade …' : `${liste.length} aktive ${liste.length === 1 ? 'Anmeldung' : 'Anmeldungen'}`}
           action={fremde > 0 ? (
