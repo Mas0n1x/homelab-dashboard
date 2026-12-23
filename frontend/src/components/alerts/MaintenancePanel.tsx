@@ -74,13 +74,13 @@ export function MaintenancePanel() {
       <div className="grid grid-cols-2 gap-2 items-end">
         <label className="flex flex-col gap-1 text-[12px] text-white/55">Server
           <select className={FELD} value={serverId} onChange={e => setServerId(e.target.value)}>
-            <option value="*" className="bg-[#0f0f23]">Alle Server</option>
-            {servers.map(s => <option key={s.id} value={s.id} className="bg-[#0f0f23]">{s.name}</option>)}
+            <option value="*" className="bg-[var(--modal-bg)]">Alle Server</option>
+            {servers.map(s => <option key={s.id} value={s.id} className="bg-[var(--modal-bg)]">{s.name}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-[12px] text-white/55">Dauer
           <select className={FELD} value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
-            {DAUER.map(d => <option key={d.min} value={d.min} className="bg-[#0f0f23]">{d.label}</option>)}
+            {DAUER.map(d => <option key={d.min} value={d.min} className="bg-[var(--modal-bg)]">{d.label}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-[12px] text-white/55 col-span-2">Grund (optional)

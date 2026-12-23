@@ -53,16 +53,16 @@ function Verlauf({ cpu, ram }: { cpu: number[]; ram: number[] }) {
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-[150px]" role="img" aria-label="Verlauf von CPU und RAM">
       <defs>
         <linearGradient id={`c-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#fff" stopOpacity="0.38" />
-          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0%" stopColor="var(--accent-color)" stopOpacity="0.4" />
+          <stop offset="100%" stopColor="var(--accent-color)" stopOpacity="0" />
         </linearGradient>
       </defs>
       {[25, 50, 75].map(p => (
-        <line key={p} x1="0" x2={W} y1={H - (p / 100) * H} y2={H - (p / 100) * H} stroke="#fff" strokeOpacity={p === 50 ? 0.22 : 0.09} strokeDasharray={p === 50 ? '4 5' : undefined} vectorEffect="non-scaling-stroke" />
+        <line key={p} x1="0" x2={W} y1={H - (p / 100) * H} y2={H - (p / 100) * H} stroke="currentColor" strokeOpacity={p === 50 ? 0.16 : 0.07} strokeDasharray={p === 50 ? '4 5' : undefined} vectorEffect="non-scaling-stroke" />
       ))}
       <path d={c.flaeche} fill={`url(#c-${id})`} />
-      <path d={c.linie} fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      {ram.length > 1 && <path d={r.linie} fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.6" strokeDasharray="5 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+      <path d={c.linie} fill="none" stroke="var(--accent-light)" strokeWidth="2.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      {ram.length > 1 && <path d={r.linie} fill="none" stroke="currentColor" strokeOpacity="0.5" strokeWidth="1.6" strokeDasharray="5 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
     </svg>
   );
 }
@@ -73,7 +73,7 @@ function Ring({ prozent, farbe, spur, children }: { prozent: number; farbe: stri
   return (
     <div className="relative w-[112px] h-[112px] flex-shrink-0">
       <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-        <circle cx="50" cy="50" r={r} fill="none" stroke={spur} strokeWidth="11" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={spur} strokeOpacity="0.1" strokeWidth="11" />
         <circle cx="50" cy="50" r={r} fill="none" stroke={farbe} strokeWidth="11" strokeLinecap="round" strokeDasharray={`${(p / 100) * u} ${u}`} style={{ transition: 'stroke-dasharray 0.8s cubic-bezier(0.16,1,0.3,1)' }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
@@ -150,7 +150,7 @@ export function HeroTiles() {
       {/* Zeitraum-Pillen steuern den großen Verlauf */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Verlauf — 2 Spalten */}
-        <div className="tile tile-magenta md:col-span-2">
+        <div className="tile md:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <span className="tile-label">Auslastung · {gewaehlterServer?.name ?? 'Flotte'}</span>
@@ -168,8 +168,8 @@ export function HeroTiles() {
           <div className="mt-3 -mx-1"><Verlauf cpu={cpuReihe} ram={ramReihe} /></div>
           <div className="flex items-center justify-between gap-2 mt-1">
             <span className="tile-sub flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5"><span className="w-4 h-[2px] bg-white rounded" /> CPU</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-white/60" /> RAM</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-4 h-[2px] bg-accent-light rounded" /> CPU</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-current opacity-50" /> RAM</span>
             </span>
             {servers.length > 1 && (
               <div className="flex gap-1 flex-wrap justify-end">
@@ -177,7 +177,7 @@ export function HeroTiles() {
                   <button
                     key={s.id}
                     onClick={() => setGewaehlt(s.id)}
-                    className={clsx('px-2.5 py-0.5 rounded-full text-[11px] transition-colors', s.id === verlaufId ? 'bg-white/25 font-semibold' : 'bg-white/10 hover:bg-white/15 opacity-80')}
+                    className={clsx('px-2.5 py-0.5 rounded-full text-[11px] transition-colors', s.id === verlaufId ? 'bg-white/[0.14] font-semibold' : 'bg-white/[0.06] hover:bg-white/[0.1] text-white/70')}
                   >
                     {s.name}
                   </button>
@@ -188,7 +188,7 @@ export function HeroTiles() {
         </div>
 
         {/* Container */}
-        <div className="tile tile-blue flex flex-col">
+        <div className="tile flex flex-col">
           <Kopf label="Container" href="/status" />
           <div className="flex items-baseline gap-1.5">
             <span className="text-4xl font-bold tabular-nums"><Zaehler wert={laeuft} /></span>
@@ -210,7 +210,7 @@ export function HeroTiles() {
         </div>
 
         {/* Server */}
-        <div className="tile tile-green flex flex-col">
+        <div className="tile flex flex-col">
           <Kopf label="Server" href="/" />
           <div className="flex items-baseline gap-1.5">
             <span className="text-4xl font-bold tabular-nums"><Zaehler wert={online} />/{servers.length}</span>
@@ -219,7 +219,7 @@ export function HeroTiles() {
           <div className="mt-3 flex items-end gap-2 flex-1 min-h-[96px]">
             {jeServer.map(s => (
               <div key={s.server.id} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1" title={`${s.server.name}: ${s.cpu != null ? zahl(s.cpu, 0) + ' % CPU' : 'keine Daten'}`}>
-                <div className="w-full max-w-[34px] rounded-t-lg rounded-b-sm transition-all duration-700" style={{ height: `${Math.max(s.cpu ?? 0, 6)}%`, background: s.online ? 'linear-gradient(180deg,#ffb27a,#f97316)' : 'rgba(255,255,255,0.25)' }} />
+                <div className="w-full max-w-[34px] rounded-t-lg rounded-b-sm transition-all duration-700" style={{ height: `${Math.max(s.cpu ?? 0, 6)}%`, background: s.online ? 'linear-gradient(180deg, var(--accent-light), var(--accent-color))' : 'rgb(var(--fg-rgb) / 0.2)' }} />
                 <span className="text-[10px] opacity-70 truncate w-full text-center">{s.server.name}</span>
               </div>
             ))}
@@ -227,10 +227,10 @@ export function HeroTiles() {
         </div>
 
         {/* Speicher */}
-        <div className="tile tile-orange">
+        <div className="tile">
           <Kopf label="Speicher" href="/status" />
           <div className="flex items-center gap-4">
-            <Ring prozent={diskProzent} farbe="#2b1400" spur="rgba(43,20,0,0.18)">
+            <Ring prozent={diskProzent} farbe="var(--accent-color)" spur="currentColor">
               <span className="text-xl font-bold tabular-nums leading-none">{zahl(diskProzent, 0)} %</span>
               <span className="text-[10px] opacity-70 mt-0.5">belegt</span>
             </Ring>
@@ -242,27 +242,27 @@ export function HeroTiles() {
         </div>
 
         {/* RAM */}
-        <div className="tile tile-violet">
+        <div className="tile">
           <Kopf label="Arbeitsspeicher" />
           <div className="flex items-baseline gap-1.5">
             <span className="text-4xl font-bold tabular-nums"><Zaehler wert={ramProzent} nachkomma={0} suffix=" %" /></span>
             <span className="tile-sub">{memTotal ? `${formatBytes(memUsed)} / ${formatBytes(memTotal)}` : 'n. v.'}</span>
           </div>
-          <div className="mt-3"><Sparkline data={ramReihe} color="#ffffff" height={64} min={0} max={100} strokeWidth={2} /></div>
+          <div className="mt-3"><Sparkline data={ramReihe} color="var(--accent-light)" height={64} min={0} max={100} strokeWidth={2} /></div>
         </div>
 
         {/* Netzwerk */}
-        <div className="tile tile-teal">
+        <div className="tile">
           <Kopf label="Netzwerk" href="/traffic" />
           <div className="space-y-2.5">
             <div className="flex items-baseline justify-between"><span className="tile-sub">↓ Empfang</span><span className="text-xl font-bold tabular-nums">{formatBytesPerSec(rx)}</span></div>
             <div className="flex items-baseline justify-between"><span className="tile-sub">↑ Senden</span><span className="text-xl font-bold tabular-nums">{formatBytesPerSec(tx)}</span></div>
           </div>
-          <div className="mt-2"><Sparkline data={rxReihe} color="#ffffff" height={40} strokeWidth={1.8} /></div>
+          <div className="mt-2"><Sparkline data={rxReihe} color="var(--accent-light)" height={40} strokeWidth={1.8} /></div>
         </div>
 
         {/* Alarme */}
-        <div className="tile tile-dark">
+        <div className="tile">
           <Kopf label="Alarme" href="/alerts" />
           <div className="flex items-baseline gap-1.5">
             <span className={clsx('text-4xl font-bold tabular-nums', kritisch ? 'text-red-400' : warnung ? 'text-amber-300' : 'text-emerald-400')}>

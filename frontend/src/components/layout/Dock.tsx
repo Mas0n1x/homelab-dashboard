@@ -19,8 +19,6 @@ interface DockItem {
   href: string;
   label: string;
   icon: React.ReactNode;
-  /** Verlauf des runden Symbols */
-  farbe: string;
   badge?: number;
 }
 
@@ -39,13 +37,13 @@ export function Dock() {
   const online = servers.filter(s => istErreichbar(s.status)).length;
 
   const items: DockItem[] = [
-    { href: '/', label: 'Fleet', icon: <LayoutDashboard className="w-5 h-5" />, farbe: 'from-sky-400 to-blue-600' },
-    { href: '/alerts', label: 'Alarme', icon: <Bell className="w-5 h-5" />, farbe: 'from-rose-400 to-red-600', badge: kritisch + warnung },
-    { href: '/mail', label: 'Mail', icon: <Mail className="w-5 h-5" />, farbe: 'from-amber-300 to-orange-500', badge: ungelesen },
-    { href: '/tasks', label: 'Aufgaben', icon: <ListChecks className="w-5 h-5" />, farbe: 'from-lime-300 to-emerald-500' },
-    { href: '/status', label: 'Status', icon: <Activity className="w-5 h-5" />, farbe: 'from-fuchsia-400 to-pink-600' },
-    { href: '/proxmox', label: 'Proxmox', icon: <Server className="w-5 h-5" />, farbe: 'from-teal-300 to-cyan-600' },
-    { href: '/terminal', label: 'Terminal', icon: <Terminal className="w-5 h-5" />, farbe: 'from-violet-400 to-purple-700' },
+    { href: '/', label: 'Fleet', icon: <LayoutDashboard className="w-5 h-5" /> },
+    { href: '/alerts', label: 'Alarme', icon: <Bell className="w-5 h-5" />, badge: kritisch + warnung },
+    { href: '/mail', label: 'Mail', icon: <Mail className="w-5 h-5" />, badge: ungelesen },
+    { href: '/tasks', label: 'Aufgaben', icon: <ListChecks className="w-5 h-5" /> },
+    { href: '/status', label: 'Status', icon: <Activity className="w-5 h-5" /> },
+    { href: '/proxmox', label: 'Proxmox', icon: <Server className="w-5 h-5" /> },
+    { href: '/terminal', label: 'Terminal', icon: <Terminal className="w-5 h-5" /> },
   ];
 
   // Live-Pille: das Dringendste zuerst, sonst „alles ruhig".
@@ -69,8 +67,10 @@ export function Dock() {
                 whileTap={{ scale: 0.95 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 22 }}
                 className={clsx(
-                  'relative w-11 h-11 rounded-full flex items-center justify-center text-white bg-gradient-to-br shadow-[0_6px_16px_-4px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.35)]',
-                  item.farbe
+                  'relative w-11 h-11 rounded-full flex items-center justify-center transition-colors',
+                  aktiv
+                    ? 'bg-gradient-to-br from-accent-light to-accent text-white shadow-[0_6px_18px_-6px_rgba(var(--accent-rgb),0.8)]'
+                    : 'bg-white/[0.07] text-white/75 group-hover:bg-white/[0.13] group-hover:text-white'
                 )}
               >
                 {item.icon}
@@ -80,8 +80,7 @@ export function Dock() {
                   </span>
                 )}
               </motion.span>
-              {aktiv && <span className="absolute -bottom-1 w-1 h-1 rounded-full bg-white/90" />}
-              <span className="pointer-events-none absolute -top-9 px-2 py-1 rounded-lg bg-black/80 border border-white/10 text-[11px] text-white whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150">
+                            <span className="pointer-events-none absolute -top-9 px-2 py-1 rounded-lg bg-black/80 border border-white/10 text-[11px] text-white whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150">
                 {item.label}
               </span>
             </Link>

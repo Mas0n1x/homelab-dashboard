@@ -32,7 +32,7 @@ export function TimerBar() {
           transition={{ type: 'spring', stiffness: 380, damping: 34 }}
           className="fixed z-30 left-3 right-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:left-auto md:right-5 md:bottom-24 md:w-[340px]"
         >
-          <div className="relative rounded-2xl border border-accent/25 bg-[#0c0c1c]/95 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] overflow-hidden">
+          <div className="relative rounded-2xl border border-accent/25 bg-[var(--panel-bg)] backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] overflow-hidden">
             {/* Akzentkante — hebt die Leiste vom Seiteninhalt ab */}
             <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-accent-light" />
 

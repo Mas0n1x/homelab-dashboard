@@ -413,7 +413,7 @@ export function TaskCard({
         {/* Uhr: als einzige Aktion IMMER sichtbar (auch am Telefon). */}
         {timerButton}
 
-        <div className="hidden md:flex items-center gap-0.5 absolute right-2 top-2 z-10 rounded-xl border border-white/[0.1] bg-[#0d1017]/95 backdrop-blur p-0.5 shadow-lg shadow-black/30 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity">
+        <div className="hidden md:flex items-center gap-0.5 absolute right-2 top-2 z-10 rounded-xl border border-white/[0.1] bg-[var(--panel-bg)] backdrop-blur p-0.5 shadow-lg shadow-black/30 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity">
           {hoverActions}
           {draggable && (
             <span className="p-1.5 text-white/50" title="Ziehen zum Sortieren">
@@ -436,7 +436,7 @@ export function TaskCard({
       {menuOpen && typeof document !== 'undefined' && createPortal(
         <div className="md:hidden fixed inset-0 z-[80]" role="dialog" aria-label="Aktionen">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-white/[0.1] bg-[#0d1017] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-white/[0.1] bg-[var(--modal-bg)] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className="mx-auto mt-2.5 mb-1 h-1 w-10 rounded-full bg-white/20" />
             <p className="px-5 pt-1 pb-2 text-[13px] text-white/50 truncate">{task.title}</p>
             {menuItems.map(item => (

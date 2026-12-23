@@ -19,16 +19,17 @@ export function Feld({ label, children, className }: { label: string; children: 
 }
 
 /** Kennzahl-Kachel: Beschriftung, Wert, eine Zeile Einordnung. */
-export function Kennzahl({ label, wert, hinweis, icon: Icon, tint }: { label: string; wert: string; hinweis: string; icon: LucideIcon; tint: string }) {
+/** Kennzahl-Kachel: neutrales Glas, Symbol im Akzent. (`tint` bleibt für bestehende Aufrufer erhalten.) */
+export function Kennzahl({ label, wert, hinweis, icon: Icon }: { label: string; wert: string; hinweis: string; icon: LucideIcon; tint?: string }) {
   return (
-    <GlassCard className="h-full">
-      <div className="flex items-center gap-2 mb-2">
-        <div className={clsx('w-8 h-8 rounded-lg border flex items-center justify-center flex-shrink-0', tint)}><Icon className="w-4 h-4" /></div>
-        <p className="text-xs text-white/55 truncate">{label}</p>
+    <div className="tile h-full">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <p className="tile-label truncate">{label}</p>
+        <span className="w-7 h-7 rounded-lg bg-accent/[0.13] flex items-center justify-center flex-shrink-0"><Icon className="w-3.5 h-3.5 text-accent-light" /></span>
       </div>
-      <p className="text-xl sm:text-2xl font-semibold truncate">{wert}</p>
-      <p className="text-[12px] text-white/50 mt-0.5 line-clamp-2 sm:line-clamp-1">{hinweis}</p>
-    </GlassCard>
+      <p className="text-2xl sm:text-3xl font-bold tabular-nums truncate">{wert}</p>
+      <p className="tile-sub mt-1 line-clamp-2 sm:line-clamp-1">{hinweis}</p>
+    </div>
   );
 }
 

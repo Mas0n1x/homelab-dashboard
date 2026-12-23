@@ -10,6 +10,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Weiß mit Deckkraft folgt dem Theme (Hell: dunkle Schrift/Linien). Reines `text-white` bleibt Weiß — für Text auf Farbflächen.
+        white: (({ opacityValue }: { opacityValue?: string }) =>
+          opacityValue === undefined ? '#ffffff' : `rgb(var(--fg-rgb) / ${opacityValue})`) as unknown as string,
         glass: {
           bg: 'rgba(255, 255, 255, 0.03)',
           border: 'rgba(255, 255, 255, 0.08)',

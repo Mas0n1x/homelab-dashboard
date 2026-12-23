@@ -4,7 +4,10 @@
  * Licensed under the MIT License.
  */
 
+export type ThemeMode = 'dark' | 'light';
+
 export interface ThemeSettings {
+  mode: ThemeMode;
   accentColor: string;
   orbsEnabled: boolean;
   orbIntensity: number;
@@ -24,6 +27,7 @@ export const ACCENT_PRESETS = [
 ];
 
 export const DEFAULT_THEME: ThemeSettings = {
+  mode: 'dark',
   accentColor: '#f97316',
   orbsEnabled: true,
   orbIntensity: 50,
@@ -43,6 +47,9 @@ export function getStoredTheme(): ThemeSettings {
 export function applyTheme(settings: ThemeSettings) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  root.dataset.theme = settings.mode === 'light' ? 'light' : 'dark';
+  // Cookie, damit der Server die Seite schon im richtigen Theme ausliefert (kein Aufblitzen).
+  try { document.cookie = `theme=${settings.mode}; path=/; max-age=31536000; samesite=lax`; } catch { /* ignore */ }
   root.style.setProperty('--accent-color', settings.accentColor);
   root.style.setProperty('--orb-opacity', settings.orbsEnabled ? String(settings.orbIntensity / 100) : '0');
   root.style.setProperty('--glass-blur', `${settings.blurStrength}px`);
@@ -62,4 +69,13 @@ export function saveTheme(settings: ThemeSettings) {
 
 export function resetTheme() {
   try { localStorage.removeItem('dashboard-theme'); } catch { /* ignore */ }
+}
+
+/** Zwischen Dunkel und Hell umschalten und sofort übernehmen. */
+export function toggleThemeMode() {
+  const cur = getStoredTheme();
+  const next: ThemeSettings = { ...cur, mode: cur.mode === 'light' ? 'dark' : 'light' };
+  saveTheme(next);
+  applyTheme(next);
+  window.dispatchEvent(new Event('theme-changed'));
 }

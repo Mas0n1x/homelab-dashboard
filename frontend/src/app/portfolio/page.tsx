@@ -108,28 +108,28 @@ export default function PortfolioPage() {
 
       {/* Kennzahlen als farbige Kacheln (V45) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="tile tile-magenta">
+        <div className="tile">
           <div className="flex items-center justify-between mb-2">
             <span className="tile-label">Projekte</span>
             <FileText className="w-4 h-4 opacity-60" />
           </div>
           <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.projects || 0} /></span>
         </div>
-        <div className="tile tile-blue">
+        <div className="tile">
           <div className="flex items-center justify-between mb-2">
             <span className="tile-label">Kunden</span>
             <Users className="w-4 h-4 opacity-60" />
           </div>
           <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.customers || 0} /></span>
         </div>
-        <div className="tile tile-orange">
+        <div className="tile">
           <div className="flex items-center justify-between mb-2">
             <span className="tile-label">Offene Anfragen</span>
             <ArrowUpRight className="w-4 h-4 opacity-60" />
           </div>
           <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.openRequests || 0} /></span>
         </div>
-        <div className="tile tile-green">
+        <div className="tile">
           <div className="flex items-center justify-between mb-2">
             <span className="tile-label">Umsatz</span>
             <CreditCard className="w-4 h-4 opacity-60" />

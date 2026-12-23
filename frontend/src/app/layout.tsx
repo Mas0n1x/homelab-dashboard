@@ -5,6 +5,7 @@
  */
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
+import { cookies } from 'next/headers';
 import { Providers } from './providers';
 import '@/styles/globals.css';
 
@@ -33,9 +34,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Homelab', statusBarStyle: 'black-translucent' },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Theme kommt aus einem Cookie, damit die Seite ohne Aufblitzen im richtigen Look erscheint.
+  const theme = (await cookies()).get('theme')?.value === 'light' ? 'light' : 'dark';
   return (
-    <html lang="de" className={`${inter.variable} ${mono.variable}`}>
+    <html lang="de" data-theme={theme} suppressHydrationWarning className={`${inter.variable} ${mono.variable}`}>
       <body>
         <Providers>{children}</Providers>
       </body>

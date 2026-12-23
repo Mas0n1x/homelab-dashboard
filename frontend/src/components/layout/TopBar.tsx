@@ -6,11 +6,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Wifi, WifiOff, Search, LogOut } from 'lucide-react';
+import { WifiOff, Search, LogOut, Sun, Moon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { beendeSitzung } from '@/lib/session';
+import { getStoredTheme, toggleThemeMode } from '@/lib/theme';
 import { NotificationDropdown } from './NotificationDropdown';
 import { WeatherChip, WEATHER_LOCATIONS } from '@/components/dashboard/WeatherWidget';
 
@@ -22,6 +23,13 @@ export function TopBar({ connected }: TopBarProps) {
   const router = useRouter();
   const { logout } = useAuthStore();
   const [time, setTime] = useState('');
+  const [hell, setHell] = useState(false);
+  useEffect(() => {
+    const lesen = () => setHell(getStoredTheme().mode === 'light');
+    lesen();
+    window.addEventListener('theme-changed', lesen);
+    return () => window.removeEventListener('theme-changed', lesen);
+  }, []);
 
   // Die Uhr tickt nur, solange die Seite im Vordergrund ist UND sie überhaupt
   // sichtbar ist (ab lg). Vorher lief sie sekündlich auch auf dem Handy weiter,
@@ -105,6 +113,10 @@ export function TopBar({ connected }: TopBarProps) {
             </>
           )}
         </div>
+
+        <button onClick={toggleThemeMode} className="icon-btn" aria-label={hell ? 'Dunkles Theme' : 'Helles Theme'} title={hell ? 'Dunkles Theme' : 'Helles Theme'}>
+          {hell ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+        </button>
 
         {/* Notifications */}
         <NotificationDropdown />

@@ -19,14 +19,15 @@ function ArcGauge({
   percent,
   label,
   icon,
-  color,
+  kachel,
   sublabel,
   size = 120,
 }: {
   percent: number;
   label: string;
   icon: React.ReactNode;
-  color: string;
+  /** Kachel-Klasse (tile-green …) — Warn-/Kritisch-Zustand färbt die Kachel orange bzw. rot. */
+  kachel: string;
   sublabel?: string;
   size?: number;
 }) {
@@ -36,7 +37,7 @@ function ArcGauge({
   const offset = circumference - (Math.min(percent, 100) / 100) * circumference;
 
   return (
-    <div className="glass-card-elevated p-4 flex flex-col items-center">
+    <div className={clsx('tile flex flex-col items-center', kachel)}>
       <div className="relative" style={{ width: size, height: size }}>
         <svg width={size} height={size} className="rotate-[135deg]">
           {/* Background arc */}
@@ -45,7 +46,7 @@ function ArcGauge({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="rgba(255,255,255,0.04)"
+            stroke="currentColor" strokeOpacity={0.12}
             strokeWidth={strokeWidth}
             strokeDasharray={circumference}
             strokeDashoffset={0}
@@ -57,25 +58,24 @@ function ArcGauge({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke={color}
+            stroke="var(--ring)"
             strokeWidth={strokeWidth}
             strokeLinecap="round"
             strokeDasharray={circumference}
             initial={{ strokeDashoffset: circumference }}
             animate={{ strokeDashoffset: offset }}
             transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-            style={{ filter: `drop-shadow(0 0 6px ${color}50)` }}
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-white/50 mb-1">{icon}</span>
-          <span className="text-2xl font-bold tabular-nums" style={{ color }}>
+          <span className="opacity-60 mb-1">{icon}</span>
+          <span className="text-2xl font-bold tabular-nums">
             {zahl(percent, 1)}%
           </span>
         </div>
       </div>
-      <p className="text-xs font-medium text-white/70 mt-2">{label}</p>
-      {sublabel && <p className="text-[11px] text-white/50 mt-0.5">{sublabel}</p>}
+      <p className="tile-label mt-2">{label}</p>
+      {sublabel && <p className="tile-sub mt-0.5">{sublabel}</p>}
     </div>
   );
 }
@@ -100,12 +100,13 @@ export function SystemGauges({ stats }: SystemGaugesProps) {
     );
   }
 
-  const cpuColor = stats.cpu.total > 80 ? '#ef4444' : stats.cpu.total > 50 ? '#f59e0b' : '#10b981';
-  const memColor = stats.memory.percent > 80 ? '#ef4444' : stats.memory.percent > 50 ? '#f59e0b' : '#8b5cf6';
+  const stufe = (v: number, warn: number, krit: number, ok: string) => (v > krit ? 'tile-red' : v > warn ? 'tile-orange' : ok);
+  const cpuK = stufe(stats.cpu.total, 50, 80, '');
+  const memK = stufe(stats.memory.percent, 50, 80, '');
   const mainDisk = stats.disk?.[0];
-  const diskColor = mainDisk && mainDisk.percent > 90 ? '#ef4444' : mainDisk?.percent && mainDisk.percent > 75 ? '#f59e0b' : '#06b6d4';
+  const diskK = stufe(mainDisk?.percent ?? 0, 75, 90, '');
   const temp = stats.temperature?.[0]?.value ?? null;
-  const tempColor = temp !== null ? (temp > 75 ? '#ef4444' : temp > 60 ? '#f59e0b' : '#10b981') : '#6b7280';
+  const tempK = stufe(temp ?? 0, 60, 75, '');
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -113,14 +114,14 @@ export function SystemGauges({ stats }: SystemGaugesProps) {
         percent={stats.cpu.total}
         label="CPU"
         icon={<Cpu className="w-4 h-4" />}
-        color={cpuColor}
+        kachel={cpuK}
         sublabel={`User: ${zahl(stats.cpu.user, 1)}% | Sys: ${zahl(stats.cpu.system, 1)}%`}
       />
       <ArcGauge
         percent={stats.memory.percent}
         label="Arbeitsspeicher"
         icon={<MemoryStick className="w-4 h-4" />}
-        color={memColor}
+        kachel={memK}
         sublabel={`${formatBytes(stats.memory.used)} / ${formatBytes(stats.memory.total)}`}
       />
       {mainDisk && (
@@ -128,7 +129,7 @@ export function SystemGauges({ stats }: SystemGaugesProps) {
           percent={mainDisk.percent}
           label="Speicher"
           icon={<HardDrive className="w-4 h-4" />}
-          color={diskColor}
+          kachel={diskK}
           sublabel={`${formatBytes(mainDisk.used)} / ${formatBytes(mainDisk.total)}`}
         />
       )}
@@ -136,7 +137,7 @@ export function SystemGauges({ stats }: SystemGaugesProps) {
         percent={temp !== null ? Math.min((temp / 100) * 100, 100) : 0}
         label="Temperatur"
         icon={<Thermometer className="w-4 h-4" />}
-        color={tempColor}
+        kachel={tempK}
         sublabel={temp !== null ? `${zahl(temp, 1)}°C` : 'n. v.'}
       />
     </div>

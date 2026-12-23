@@ -117,10 +117,10 @@ export default function TrafficPage() {
           <>
             {/* Gesamt */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="tile tile-violet"><div className="flex items-center justify-between mb-2"><span className="tile-label">Requests gesamt</span><Activity className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.requests)}</span></div>
-              <div className="tile tile-teal"><div className="flex items-center justify-between mb-2"><span className="tile-label">Bandbreite</span><Database className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtBytes(totals.bytes)}</span></div>
-              <div className="tile tile-blue"><div className="flex items-center justify-between mb-2"><span className="tile-label">Besucher</span><Users className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.uniques)}</span></div>
-              <div className="tile tile-orange"><div className="flex items-center justify-between mb-2"><span className="tile-label">Bedrohungen</span><ShieldAlert className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.threats)}</span></div>
+              <div className="tile"><div className="flex items-center justify-between mb-2"><span className="tile-label">Requests gesamt</span><Activity className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.requests)}</span></div>
+              <div className="tile"><div className="flex items-center justify-between mb-2"><span className="tile-label">Bandbreite</span><Database className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtBytes(totals.bytes)}</span></div>
+              <div className="tile"><div className="flex items-center justify-between mb-2"><span className="tile-label">Besucher</span><Users className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.uniques)}</span></div>
+              <div className="tile"><div className="flex items-center justify-between mb-2"><span className="tile-label">Bedrohungen</span><ShieldAlert className="w-4 h-4 opacity-60" /></div><span className="text-3xl font-bold tabular-nums">{fmtNum(totals.threats)}</span></div>
             </div>
 
             {/* Pro Domain */}
