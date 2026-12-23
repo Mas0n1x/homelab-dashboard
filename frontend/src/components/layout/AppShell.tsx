@@ -26,7 +26,7 @@ export function AppShell({ children, connected }: AppShellProps) {
           schiebt ihn also nie. overflow-x-hidden verhindert, dass ein zu breites Kind die Seite verschiebbar macht. */}
       <div className="overflow-x-hidden" style={{ marginLeft: 'var(--sidebar-width, 0px)' }}>
         <TopBar connected={connected} />
-        <main className="px-4 lg:px-6 py-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-28 min-h-[calc(100dvh-3.5rem)] overflow-x-hidden">
+        <main className="px-4 lg:px-6 py-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-28 min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-x-hidden">
           {children}
         </main>
       </div>

@@ -194,7 +194,10 @@ export function HeroTiles() {
             <span className="text-3xl sm:text-4xl font-bold tabular-nums whitespace-nowrap"><Zaehler wert={laeuft} /></span>
             <span className="tile-sub">von {gesamtCt} laufen</span>
           </div>
-          <div className="mt-3 space-y-2.5">
+          <div className="mt-4 h-2 rounded-full tile-track overflow-hidden sm:hidden">
+            <div className="h-full rounded-full tile-fill transition-all duration-700" style={{ width: `${gesamtCt ? (laeuft / gesamtCt) * 100 : 0}%` }} />
+          </div>
+          <div className="mt-3 space-y-2.5 hidden sm:block">
             {jeServer.map(s => (
               <div key={s.server.id}>
                 <div className="flex justify-between text-[11.5px] mb-1">
@@ -216,11 +219,11 @@ export function HeroTiles() {
             <span className="text-3xl sm:text-4xl font-bold tabular-nums whitespace-nowrap"><Zaehler wert={online} />/{servers.length}</span>
             <span className="tile-sub">online</span>
           </div>
-          <div className="mt-3 flex items-end gap-2 flex-1 min-h-[96px]">
+          <div className="mt-3 flex items-end gap-2 flex-1 min-h-[64px] sm:min-h-[96px]">
             {jeServer.map(s => (
               <div key={s.server.id} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1" title={`${s.server.name}: ${s.cpu != null ? zahl(s.cpu, 0) + ' % CPU' : 'keine Daten'}`}>
                 <div className="w-full max-w-[34px] rounded-t-lg rounded-b-sm transition-all duration-700" style={{ height: `${Math.max(s.cpu ?? 0, 6)}%`, background: s.online ? 'linear-gradient(180deg, var(--accent-light), var(--accent-color))' : 'rgb(var(--fg-rgb) / 0.2)' }} />
-                <span className="text-[10px] opacity-70 truncate w-full text-center">{s.server.name}</span>
+                <span className="hidden sm:block text-[10px] opacity-70 truncate w-full text-center">{s.server.name}</span>
               </div>
             ))}
           </div>
@@ -234,7 +237,7 @@ export function HeroTiles() {
               <span className="text-xl font-bold tabular-nums leading-none">{zahl(diskProzent, 0)} %</span>
               <span className="text-[10px] opacity-70 mt-0.5">belegt</span>
             </Ring>
-            <div className="min-w-0 text-[12px] space-y-1.5">
+            <div className="min-w-0 text-[12px] space-y-1.5 text-center sm:text-left">
               <div><span className="block tile-sub">Genutzt</span><span className="font-semibold">{formatBytes(diskUsed)}</span></div>
               <div><span className="block tile-sub">Gesamt</span><span className="font-semibold">{formatBytes(diskTotal)}</span></div>
             </div>
@@ -242,21 +245,21 @@ export function HeroTiles() {
         </div>
 
         {/* RAM */}
-        <div className="tile">
+        <div className="tile flex flex-col">
           <Kopf label="Arbeitsspeicher" />
           <div className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="text-3xl sm:text-4xl font-bold tabular-nums whitespace-nowrap"><Zaehler wert={ramProzent} nachkomma={0} suffix=" %" /></span>
             <span className="tile-sub">{memTotal ? `${formatBytes(memUsed)} / ${formatBytes(memTotal)}` : 'n. v.'}</span>
           </div>
-          <div className="mt-3"><Sparkline data={ramReihe} color="var(--accent-light)" height={64} min={0} max={100} strokeWidth={2} /></div>
+          <div className="mt-auto pt-3"><Sparkline data={ramReihe} color="var(--accent-light)" height={72} min={0} max={100} strokeWidth={2} /></div>
         </div>
 
         {/* Netzwerk */}
         <div className="tile">
           <Kopf label="Netzwerk" href="/traffic" />
           <div className="space-y-2.5">
-            <div className="flex items-baseline justify-between"><span className="tile-sub">↓ Empfang</span><span className="text-base sm:text-xl font-bold tabular-nums">{formatBytesPerSec(rx)}</span></div>
-            <div className="flex items-baseline justify-between"><span className="tile-sub">↑ Senden</span><span className="text-base sm:text-xl font-bold tabular-nums">{formatBytesPerSec(tx)}</span></div>
+            <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between"><span className="tile-sub">↓ Empfang</span><span className="text-base sm:text-xl font-bold tabular-nums">{formatBytesPerSec(rx)}</span></div>
+            <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between"><span className="tile-sub">↑ Senden</span><span className="text-base sm:text-xl font-bold tabular-nums">{formatBytesPerSec(tx)}</span></div>
           </div>
           <div className="mt-2"><Sparkline data={rxReihe} color="var(--accent-light)" height={40} strokeWidth={1.8} /></div>
         </div>

@@ -75,7 +75,7 @@ export function TopBar({ connected }: TopBarProps) {
   };
 
   return (
-    <header className="h-16 flex items-center justify-between px-4 lg:px-6 flex-shrink-0">
+    <header className="h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] flex items-center justify-between px-4 lg:px-6 flex-shrink-0">
       {/* Left: Command Bar Trigger + Wetter */}
       <div className="flex items-center gap-2 min-w-0">
       <button
