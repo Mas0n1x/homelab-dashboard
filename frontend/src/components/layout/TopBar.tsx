@@ -135,7 +135,7 @@ export function TopBar({ connected }: TopBarProps) {
         >
           MB
         </Link>
-        <button onClick={handleLogout} className="icon-btn" title="Abmelden" aria-label="Abmelden">
+        <button onClick={handleLogout} className="icon-btn max-md:!hidden" title="Abmelden" aria-label="Abmelden">
           <LogOut className="w-4 h-4" />
         </button>
       </div>

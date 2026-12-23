@@ -780,6 +780,7 @@
 .icon-btn:hover { background: rgb(var(--fg-rgb) / 0.11); color: rgb(var(--fg-rgb)); }
 
 @media (max-width: 767px) {
+  .tile { padding: 0.9rem 1rem; border-radius: 1.25rem; }
   .tile:hover { transform: none; }
   .pill-tab { padding: 4px 9px; }
   .pill-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }

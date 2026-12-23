@@ -6,7 +6,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuthStore } from '@/stores/authStore';
+import { beendeSitzung } from '@/lib/session';
 import { useState, useEffect, useRef } from 'react';
 import {
   Activity, Box, Mail, Settings,
@@ -18,7 +20,7 @@ import {
   Bot,
   KeyRound,
   Bell,
-  Menu, X, FolderKanban, Euro,
+  Menu, X, FolderKanban, Euro, LogOut,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -99,10 +101,7 @@ function useNavBadges() {
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { servers } = useServerStore();
-  const badgeFor = useNavBadges();
   const [open, setOpen] = useState(false);
-  const [expandedServers, setExpandedServers] = useState<Record<string, boolean>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Beim Überfahren kurz warten (kein Aufflackern beim Vorbeiwischen), beim Verlassen etwas später schließen.
@@ -113,10 +112,6 @@ export function Sidebar() {
   useEffect(() => () => clearTimeout(timer.current), []);
   // Nach einem Seitenwechsel schließt das Panel — die Leiste soll nicht über dem Inhalt kleben.
   useEffect(() => { clearTimeout(timer.current); setOpen(false); }, [pathname]);
-
-  const toggleServer = (id: string) => setExpandedServers(prev => ({ ...prev, [id]: !prev[id] }));
-  const isActive = (href: string) => pathname === href;
-  const isServerActive = (serverId: string) => pathname.startsWith(`/server/${serverId}`);
 
   return (
     <>
@@ -149,90 +144,7 @@ export function Sidebar() {
               </span>
             </button>
 
-            <nav className="flex-1 overflow-y-auto overflow-x-hidden pb-2 px-2 scrollbar-hide">
-              <RailLink href="/" icon={<LayoutDashboard className="w-[18px] h-[18px]" />} label="Fleet" active={pathname === '/'} open={open} />
-
-              <RailHeading label="Server" open={open} />
-              {servers.map(server => (
-                <div key={server.id}>
-                  <RailItem
-                    open={open}
-                    label={server.name}
-                    active={isServerActive(server.id)}
-                    title={server.name}
-                    onClick={open ? () => toggleServer(server.id) : undefined}
-                    href={open ? undefined : `/server/${server.id}`}
-                    icon={
-                      <span className="relative">
-                        <Server className="w-[18px] h-[18px]" />
-                        <span
-                          className={clsx(
-                            'absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#0e0e14]',
-                            istErreichbar(server.status)
-                              ? 'bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.6)]'
-                              : 'bg-red-400 shadow-[0_0_6px_rgba(239,68,68,0.6)]'
-                          )}
-                        />
-                      </span>
-                    }
-                    trailing={<ChevronDown className={clsx('w-3.5 h-3.5 text-white/50 transition-transform duration-200', expandedServers[server.id] && 'rotate-180')} />}
-                    ariaExpanded={open ? !!expandedServers[server.id] : undefined}
-                  />
-                  <AnimatePresence>
-                    {open && expandedServers[server.id] && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <div className="ml-6 pl-3 border-l border-white/[0.08] my-1 space-y-0.5">
-                          {SERVER_SUB_NAV.map(sub => {
-                            const href = sub.href(server.id);
-                            return (
-                              <Link
-                                key={href}
-                                href={href}
-                                className={clsx(
-                                  'flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[12px] transition-colors',
-                                  isActive(href) ? 'bg-white/[0.1] text-white' : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
-                                )}
-                              >
-                                {sub.icon}
-                                <span>{sub.label}</span>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              ))}
-
-              {NAV_GROUPS.map(group => (
-                <div key={group.label}>
-                  <RailHeading label={group.label} open={open} />
-                  {group.items.map(item => (
-                    <RailLink
-                      key={item.href}
-                      href={item.href}
-                      icon={item.icon}
-                      label={item.label}
-                      active={pathname === item.href || pathname.startsWith(item.href + '/')}
-                      open={open}
-                      badge={badgeFor(item.href)}
-                    />
-                  ))}
-                </div>
-              ))}
-
-              <RailHeading label="System" open={open} />
-              {SYSTEM_NAV.map(item => (
-                <RailLink key={item.href} href={item.href} icon={item.icon} label={item.label} active={pathname === item.href} open={open} />
-              ))}
-            </nav>
+            <RailNav open={open} />
           </div>
         </div>
       </aside>
@@ -240,6 +152,104 @@ export function Sidebar() {
       {/* Mobile Bottom Nav */}
       <MobileBottomNav pathname={pathname} />
     </>
+  );
+}
+
+/** Navigationsliste der Leiste — am Desktop als schwebende Icon-Leiste, mobil im Drawer (open = Beschriftung sichtbar). */
+function RailNav({ open }: { open: boolean }) {
+  const pathname = usePathname();
+  const { servers } = useServerStore();
+  const badgeFor = useNavBadges();
+  const [expandedServers, setExpandedServers] = useState<Record<string, boolean>>({});
+  const toggleServer = (id: string) => setExpandedServers(prev => ({ ...prev, [id]: !prev[id] }));
+  const isActive = (href: string) => pathname === href;
+  const isServerActive = (serverId: string) => pathname.startsWith(`/server/${serverId}`);
+
+  return (
+    <nav className="flex-1 overflow-y-auto overflow-x-hidden pb-2 px-2 scrollbar-hide">
+      <RailLink href="/" icon={<LayoutDashboard className="w-[18px] h-[18px]" />} label="Fleet" active={pathname === '/'} open={open} />
+
+      <RailHeading label="Server" open={open} />
+      {servers.map(server => (
+        <div key={server.id}>
+          <RailItem
+            open={open}
+            label={server.name}
+            active={isServerActive(server.id)}
+            title={server.name}
+            onClick={open ? () => toggleServer(server.id) : undefined}
+            href={open ? undefined : `/server/${server.id}`}
+            icon={
+              <span className="relative">
+                <Server className="w-[18px] h-[18px]" />
+                <span
+                  className={clsx(
+                    'absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#0e0e14]',
+                    istErreichbar(server.status)
+                      ? 'bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.6)]'
+                      : 'bg-red-400 shadow-[0_0_6px_rgba(239,68,68,0.6)]'
+                  )}
+                />
+              </span>
+            }
+            trailing={<ChevronDown className={clsx('w-3.5 h-3.5 text-white/50 transition-transform duration-200', expandedServers[server.id] && 'rotate-180')} />}
+            ariaExpanded={open ? !!expandedServers[server.id] : undefined}
+          />
+          <AnimatePresence>
+            {open && expandedServers[server.id] && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="ml-6 pl-3 border-l border-white/[0.08] my-1 space-y-0.5">
+                  {SERVER_SUB_NAV.map(sub => {
+                    const href = sub.href(server.id);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        className={clsx(
+                          'flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[12px] transition-colors',
+                          isActive(href) ? 'bg-white/[0.1] text-white' : 'text-white/60 hover:text-white hover:bg-white/[0.05]'
+                        )}
+                      >
+                        {sub.icon}
+                        <span>{sub.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      ))}
+
+      {NAV_GROUPS.map(group => (
+        <div key={group.label}>
+          <RailHeading label={group.label} open={open} />
+          {group.items.map(item => (
+            <RailLink
+              key={item.href}
+              href={item.href}
+              icon={item.icon}
+              label={item.label}
+              active={pathname === item.href || pathname.startsWith(item.href + '/')}
+              open={open}
+              badge={badgeFor(item.href)}
+            />
+          ))}
+        </div>
+      ))}
+
+      <RailHeading label="System" open={open} />
+      {SYSTEM_NAV.map(item => (
+        <RailLink key={item.href} href={item.href} icon={item.icon} label={item.label} active={pathname === item.href} open={open} />
+      ))}
+    </nav>
   );
 }
 
@@ -300,8 +310,9 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
   const { total: unread } = useMailUnread();
   const badgeFor = useNavBadges();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [expandedServers, setExpandedServers] = useState<Record<string, boolean>>({});
-  const toggleServer = (id: string) => setExpandedServers(prev => ({ ...prev, [id]: !prev[id] }));
+  const router = useRouter();
+  const { logout } = useAuthStore();
+  const abmelden = async () => { await beendeSitzung(); logout(); router.replace('/login'); };
 
   // Menü-Overlay bei Navigationswechsel schließen
   useEffect(() => { setMenuOpen(false); }, [pathname]);
@@ -322,11 +333,6 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
     { href: '/mail', label: 'Mail', icon: <Mail className="w-5 h-5" />, badge: unread },
     { href: '/alerts', label: 'Alarme', icon: <Bell className="w-5 h-5" />, badge: badgeFor('/alerts') },
   ];
-
-  const linkCls = (active: boolean) => clsx(
-    'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors',
-    active ? 'bg-white/[0.08] text-white' : 'text-white/70 active:bg-white/[0.04]'
-  );
 
   return (
     <>
@@ -375,116 +381,39 @@ function MobileBottomNav({ pathname }: { pathname: string }) {
         </div>
       </nav>
 
-      {/* Vollständiges Navigations-Overlay (alle Tools + Server-Details) */}
+      {/* Navigations-Drawer: dieselbe schwebende Leiste wie am Desktop, nur aufgeklappt von links */}
       <AnimatePresence>
         {menuOpen && (
           <div className="md:hidden fixed inset-0 z-[60]">
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
               onClick={() => setMenuOpen(false)}
             />
-            <motion.div
-              initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
+            <motion.aside
+              initial={{ x: '-108%' }} animate={{ x: 0 }} exit={{ x: '-108%' }}
               transition={{ type: 'spring', stiffness: 380, damping: 38 }}
-              className="absolute bottom-0 left-0 right-0 max-h-[85vh] rounded-t-3xl border-t border-white/[0.08] overflow-hidden"
+              className="rail-panel absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(300px,calc(100vw-1.5rem))] rounded-[28px] overflow-hidden flex flex-col"
+              aria-label="Navigation"
             >
-              <div className="absolute inset-0 sidebar-glass" />
-              <div className="relative z-10 flex flex-col max-h-[85vh]">
-                <div className="flex items-center justify-between px-5 pt-4 pb-3 flex-shrink-0">
-                  <span className="text-base font-semibold">Navigation</span>
-                  <button onClick={() => setMenuOpen(false)} aria-label="Menü schließen" className="w-9 h-9 rounded-xl flex items-center justify-center text-white/65 active:bg-white/[0.06]">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-                <div className="mx-4 h-px bg-white/[0.06] flex-shrink-0" />
-
-                <div className="flex-1 overflow-y-auto px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-4">
-                  {/* Tools zuerst — die werden am häufigsten angetippt und lagen
-                      vorher unterhalb der drei Server-Blöcke außerhalb des Bildes. */}
-                  {NAV_GROUPS.map(group => (
-                    <div key={group.label}>
-                      <p className="px-2 mb-1.5 text-[11px] uppercase tracking-widest text-white/50 font-medium">{group.label}</p>
-                      <div className="grid grid-cols-2 gap-1">
-                        {group.items.map(item => {
-                          const badge = badgeFor(item.href);
-                          return (
-                            <Link key={item.href} href={item.href} className={linkCls(pathname === item.href || pathname.startsWith(item.href + '/'))}>
-                              {item.icon}
-                              <span>{item.label}</span>
-                              {!!badge && badge > 0 && (
-                                <span className="ml-auto min-w-[18px] h-[18px] px-1.5 rounded-full bg-accent/20 border border-accent/30 text-[11px] font-semibold text-accent-light flex items-center justify-center tabular-nums">
-                                  {badge > 99 ? '99+' : badge}
-                                </span>
-                              )}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                  <div>
-                    <p className="px-2 mb-1.5 text-[11px] uppercase tracking-widest text-white/50 font-medium">System</p>
-                    <div className="grid grid-cols-2 gap-1">
-                      {SYSTEM_NAV.map(item => (
-                        <Link key={item.href} href={item.href} className={linkCls(pathname === item.href)}>
-                          {item.icon}<span>{item.label}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Server: Kopfzeile führt direkt zur Übersicht, Unterpunkte
-                      klappen erst auf Wunsch aus — spart drei Viertel der Höhe. */}
-                  <div>
-                    <p className="px-2 mb-1.5 text-[11px] uppercase tracking-widest text-white/50 font-medium">Server</p>
-                    <div className="space-y-1.5">
-                      {servers.map(server => {
-                        const open = !!expandedServers[server.id];
-                        return (
-                          <div key={server.id} className="rounded-2xl bg-white/[0.02] border border-white/[0.05] overflow-hidden">
-                            <div className="flex items-center">
-                              <Link
-                                href={`/server/${server.id}`}
-                                className="flex items-center gap-2.5 px-3 py-2.5 flex-1 min-w-0 active:bg-white/[0.04]"
-                              >
-                                <div className="relative flex-shrink-0">
-                                  <Server className="w-4 h-4 text-white/70" />
-                                  <span className={clsx('absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#0a0a1a]',
-                                    istErreichbar(server.status) ? 'bg-emerald-400' : 'bg-red-400')} />
-                                </div>
-                                <span className="text-[13px] font-medium truncate">{server.name}</span>
-                              </Link>
-                              <button
-                                onClick={() => toggleServer(server.id)}
-                                className="px-3 py-3 text-white/50 active:text-white/70"
-                                aria-label={open ? 'Unterpunkte einklappen' : 'Unterpunkte anzeigen'}
-                              >
-                                <ChevronDown className={clsx('w-4 h-4 transition-transform', open && 'rotate-180')} />
-                              </button>
-                            </div>
-                            {open && (
-                              <div className="grid grid-cols-2 gap-1 px-2 pb-2">
-                                {SERVER_SUB_NAV.map(sub => {
-                                  const href = sub.href(server.id);
-                                  return (
-                                    <Link key={href} href={href} className={linkCls(pathname === href)}>
-                                      {sub.icon}
-                                      <span className="text-[13px]">{sub.label}</span>
-                                    </Link>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
+              <div className="flex items-center h-16 px-2 flex-shrink-0">
+                <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-accent-light to-accent flex items-center justify-center flex-shrink-0 shadow-[0_6px_20px_-4px_rgba(var(--accent-rgb),0.65)]">
+                  <Activity className="w-5 h-5 text-white" />
+                </span>
+                <span className="ml-3 text-[15px] font-semibold flex-1 truncate">Control Center</span>
+                <button onClick={() => setMenuOpen(false)} aria-label="Menü schließen" className="icon-btn mr-1">
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-            </motion.div>
+              <RailNav open />
+              <div className="flex-shrink-0 px-2 pb-2 pt-1 border-t border-white/[0.06]">
+                <button onClick={abmelden} className="flex items-center w-full h-11 rounded-2xl text-[13px] text-white/65 hover:text-white hover:bg-white/[0.07] transition-colors">
+                  <span className="w-11 h-11 flex items-center justify-center flex-shrink-0"><LogOut className="w-[18px] h-[18px]" /></span>
+                  Abmelden
+                </button>
+              </div>
+            </motion.aside>
           </div>
         )}
       </AnimatePresence>

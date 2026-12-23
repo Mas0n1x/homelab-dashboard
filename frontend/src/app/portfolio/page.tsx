@@ -107,34 +107,34 @@ export default function PortfolioPage() {
       />
 
       {/* Kennzahlen als farbige Kacheln (V45) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="tile">
           <div className="flex items-center justify-between mb-2">
             <span className="tile-label">Projekte</span>
             <FileText className="w-4 h-4 opacity-60" />
           </div>
-          <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.projects || 0} /></span>
+          <span className="text-3xl sm:text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.projects || 0} /></span>
         </div>
         <div className="tile">
           <div className="flex items-center justify-between mb-2">
             <span className="tile-label">Kunden</span>
             <Users className="w-4 h-4 opacity-60" />
           </div>
-          <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.customers || 0} /></span>
+          <span className="text-3xl sm:text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.customers || 0} /></span>
         </div>
         <div className="tile">
           <div className="flex items-center justify-between mb-2">
             <span className="tile-label">Offene Anfragen</span>
             <ArrowUpRight className="w-4 h-4 opacity-60" />
           </div>
-          <span className="text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.openRequests || 0} /></span>
+          <span className="text-3xl sm:text-4xl font-bold tabular-nums"><AnimatedNumber value={stats?.openRequests || 0} /></span>
         </div>
         <div className="tile">
           <div className="flex items-center justify-between mb-2">
             <span className="tile-label">Umsatz</span>
             <CreditCard className="w-4 h-4 opacity-60" />
           </div>
-          <span className="text-3xl font-bold tabular-nums">{formatCurrency(stats?.totalRevenue || 0)}</span>
+          <span className="text-2xl sm:text-3xl font-bold tabular-nums truncate block">{formatCurrency(stats?.totalRevenue || 0)}</span>
         </div>
       </div>
 

@@ -78,7 +78,7 @@ export function MetricsHistoryPanel({ serverId }: { serverId: string }) {
   return (
     <GlassCard>
       <div className="relative z-10">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-white/55" />
             <h3 className="text-sm font-semibold">Verlauf</h3>
@@ -86,7 +86,7 @@ export function MetricsHistoryPanel({ serverId }: { serverId: string }) {
           <div className="flex gap-1">
             {RANGES.map(r => (
               <button key={r.key} onClick={() => setRange(r.key)} aria-pressed={range === r.key}
-                className={clsx('px-2.5 py-1 rounded-lg text-[12px] font-medium transition-all', range === r.key ? 'bg-accent/20 border border-accent/30 text-accent-light' : 'bg-white/[0.03] border border-white/10 text-white/55 hover:text-white/70')}>
+                className={clsx('px-2.5 py-1 rounded-lg text-[12px] font-medium whitespace-nowrap transition-all', range === r.key ? 'bg-accent/20 border border-accent/30 text-accent-light' : 'bg-white/[0.03] border border-white/10 text-white/55 hover:text-white/70')}>
                 {r.label}
               </button>
             ))}

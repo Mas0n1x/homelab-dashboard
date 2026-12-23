@@ -48,7 +48,7 @@ function ArcGauge({
             fill="none"
             stroke="currentColor" strokeOpacity={0.12}
             strokeWidth={strokeWidth}
-            strokeDasharray={circumference}
+            strokeDasharray={`${circumference} ${2 * Math.PI * radius}`}
             strokeDashoffset={0}
             strokeLinecap="round"
           />
@@ -61,7 +61,7 @@ function ArcGauge({
             stroke="var(--ring)"
             strokeWidth={strokeWidth}
             strokeLinecap="round"
-            strokeDasharray={circumference}
+            strokeDasharray={`${circumference} ${2 * Math.PI * radius}`}
             initial={{ strokeDashoffset: circumference }}
             animate={{ strokeDashoffset: offset }}
             transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}

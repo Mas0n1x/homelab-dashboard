@@ -148,14 +148,14 @@ export function HeroTiles() {
   return (
     <div className="space-y-4">
       {/* Zeitraum-Pillen steuern den großen Verlauf */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         {/* Verlauf — 2 Spalten */}
-        <div className="tile md:col-span-2">
+        <div className="tile col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <span className="tile-label">Auslastung · {gewaehlterServer?.name ?? 'Flotte'}</span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-4xl font-bold tabular-nums"><Zaehler wert={cpuMittel} nachkomma={1} suffix=" %" /></span>
+                <span className="text-3xl sm:text-4xl font-bold tabular-nums whitespace-nowrap"><Zaehler wert={cpuMittel} nachkomma={1} suffix=" %" /></span>
                 <span className="tile-sub">Ø CPU jetzt · RAM {zahl(ramProzent, 0)} %</span>
               </div>
             </div>
@@ -190,8 +190,8 @@ export function HeroTiles() {
         {/* Container */}
         <div className="tile flex flex-col">
           <Kopf label="Container" href="/status" />
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-4xl font-bold tabular-nums"><Zaehler wert={laeuft} /></span>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-3xl sm:text-4xl font-bold tabular-nums whitespace-nowrap"><Zaehler wert={laeuft} /></span>
             <span className="tile-sub">von {gesamtCt} laufen</span>
           </div>
           <div className="mt-3 space-y-2.5">
@@ -212,8 +212,8 @@ export function HeroTiles() {
         {/* Server */}
         <div className="tile flex flex-col">
           <Kopf label="Server" href="/" />
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-4xl font-bold tabular-nums"><Zaehler wert={online} />/{servers.length}</span>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-3xl sm:text-4xl font-bold tabular-nums whitespace-nowrap"><Zaehler wert={online} />/{servers.length}</span>
             <span className="tile-sub">online</span>
           </div>
           <div className="mt-3 flex items-end gap-2 flex-1 min-h-[96px]">
@@ -229,7 +229,7 @@ export function HeroTiles() {
         {/* Speicher */}
         <div className="tile">
           <Kopf label="Speicher" href="/status" />
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
             <Ring prozent={diskProzent} farbe="var(--accent-color)" spur="currentColor">
               <span className="text-xl font-bold tabular-nums leading-none">{zahl(diskProzent, 0)} %</span>
               <span className="text-[10px] opacity-70 mt-0.5">belegt</span>
@@ -244,8 +244,8 @@ export function HeroTiles() {
         {/* RAM */}
         <div className="tile">
           <Kopf label="Arbeitsspeicher" />
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-4xl font-bold tabular-nums"><Zaehler wert={ramProzent} nachkomma={0} suffix=" %" /></span>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-3xl sm:text-4xl font-bold tabular-nums whitespace-nowrap"><Zaehler wert={ramProzent} nachkomma={0} suffix=" %" /></span>
             <span className="tile-sub">{memTotal ? `${formatBytes(memUsed)} / ${formatBytes(memTotal)}` : 'n. v.'}</span>
           </div>
           <div className="mt-3"><Sparkline data={ramReihe} color="var(--accent-light)" height={64} min={0} max={100} strokeWidth={2} /></div>
@@ -255,8 +255,8 @@ export function HeroTiles() {
         <div className="tile">
           <Kopf label="Netzwerk" href="/traffic" />
           <div className="space-y-2.5">
-            <div className="flex items-baseline justify-between"><span className="tile-sub">↓ Empfang</span><span className="text-xl font-bold tabular-nums">{formatBytesPerSec(rx)}</span></div>
-            <div className="flex items-baseline justify-between"><span className="tile-sub">↑ Senden</span><span className="text-xl font-bold tabular-nums">{formatBytesPerSec(tx)}</span></div>
+            <div className="flex items-baseline justify-between"><span className="tile-sub">↓ Empfang</span><span className="text-base sm:text-xl font-bold tabular-nums">{formatBytesPerSec(rx)}</span></div>
+            <div className="flex items-baseline justify-between"><span className="tile-sub">↑ Senden</span><span className="text-base sm:text-xl font-bold tabular-nums">{formatBytesPerSec(tx)}</span></div>
           </div>
           <div className="mt-2"><Sparkline data={rxReihe} color="var(--accent-light)" height={40} strokeWidth={1.8} /></div>
         </div>
@@ -264,7 +264,7 @@ export function HeroTiles() {
         {/* Alarme */}
         <div className="tile">
           <Kopf label="Alarme" href="/alerts" />
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
             <span className={clsx('text-4xl font-bold tabular-nums', kritisch ? 'text-red-400' : warnung ? 'text-amber-300' : 'text-emerald-400')}>
               <Zaehler wert={kritisch + warnung} />
             </span>

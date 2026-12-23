@@ -73,19 +73,11 @@ export function TodayWidget() {
   // nicht festgeschrieben.
   const heuteSekunden = (heute?.totalSeconds ?? 0) + (running ? elapsed : 0);
 
-  const begruessung = (() => {
-    const h = new Date().getHours();
-    if (h < 5) return 'Noch wach';
-    if (h < 11) return 'Guten Morgen';
-    if (h < 18) return 'Guten Tag';
-    return 'Guten Abend';
-  })();
-
   return (
     <GlassCard>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold truncate">{begruessung}, Mas0n1x</h2>
+          <h2 className="text-base font-semibold truncate">Heute</h2>
           <p className="text-[12px] text-white/50 mt-0.5">
             {new Date().toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long' })}
           </p>
