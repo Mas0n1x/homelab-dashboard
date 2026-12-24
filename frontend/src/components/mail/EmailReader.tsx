@@ -181,7 +181,7 @@ export function EmailReader({ folders }: EmailReaderProps) {
   const richtlinie = `default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: blob: cid:${bilderErlaubt ? ' https: http:' : ''}`;
 
   return (
-    <div className="space-y-3 pb-16 md:pb-0">
+    <div className="space-y-3 pb-24 md:pb-0">
       {/* Zurück + Aktionen. Mobil: Zurück oben, Aktionen als feste Leiste über der Navigation. */}
       <div className="flex items-center gap-2 flex-wrap">
         <button
@@ -214,8 +214,7 @@ export function EmailReader({ folders }: EmailReaderProps) {
         </div>
       </div>
 
-      <div className="md:hidden fixed inset-x-0 z-30 bottom-[calc(4rem+env(safe-area-inset-bottom))] border-t border-white/[0.08]">
-        <div className="absolute inset-0 sidebar-glass" />
+      <div className="md:hidden fixed left-3 right-3 z-30 bottom-[calc(5.4rem+env(safe-area-inset-bottom))] rounded-[24px] overflow-hidden dock">
         <div className="relative grid grid-cols-5">
           {([
             { label: 'Antworten', icon: Reply, onClick: () => handleReply('reply') },
@@ -227,7 +226,7 @@ export function EmailReader({ folders }: EmailReaderProps) {
             <button
               key={label}
               onClick={onClick}
-              className={clsx('flex flex-col items-center justify-center gap-0.5 min-h-[52px] py-1.5 active:bg-white/[0.06]', 'rot' in rest ? 'text-red-300' : 'text-white/75')}
+              className={clsx('flex flex-col items-center justify-center gap-0.5 min-h-[56px] py-2 active:bg-white/[0.06]', 'rot' in rest ? 'text-red-300' : 'text-white/75')}
             >
               <Icon className="w-5 h-5" />
               <span className="text-[10px] font-medium">{label}</span>
