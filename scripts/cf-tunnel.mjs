@@ -14,6 +14,11 @@
 // Zugang (Reihenfolge): CLOUDFLARE_API_TOKEN aus der Umgebung, sonst --token.
 // Der Token braucht die Rechte "Cloudflare Tunnel: Edit" und "DNS: Edit".
 //
+// Konten und Zonen werden über die API ermittelt (die Zonenliste nennt das Konto jeder Zone).
+// Früher standen die IDs fest im Skript und zeigten nach dem Kontoumzug von lawnet.dev ins Leere.
+// Tunnel werden in allen Konten gesucht; gibt es mehrere, mit --tunnel=<name> wählen.
+// „create“ braucht bei mehreren Konten --account=<id> (oder CF_ACCOUNT_ID).
+//
 // Aufrufe:
 //   node cf-tunnel.mjs tunnels                   alle Tunnel des Accounts
 //   node cf-tunnel.mjs create <name>             neuen Tunnel + Connector-Token
@@ -39,13 +44,6 @@
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ACCOUNT_ID = '2916e63238fd7f5347e2b5a250125c9b';
-const ZONES = {
-  'mas0n1x.site': '39c3eed9b086cd9452316d4df82dd0f3',
-  'corleone-lspd.de': 'e1f3751e9a41c1c5282c7266b1708ee0',
-  'lawnet.dev': 'ab7899425d9319f09c47e6ce0393a9e7',
-  'amo.singles': 'ac014399f51b2b75844e56d801004e06',
-};
 const API = 'https://api.cloudflare.com/client/v4';
 const BACKUP_DIR = process.env.CF_BACKUP_DIR || join(process.cwd(), 'cf-backups');
 
@@ -81,24 +79,59 @@ async function cf(path, init = {}) {
 
 // Der Pi-Tunnel ist der einzige aktive Tunnel mit Ingress-Regeln; bei mehreren
 // wird nach Name gefiltert (--tunnel=<name>).
+// Alle Zonen, die der Token sieht (name → { id, account }).
+let zonesCache = null;
+async function zones() {
+  if (!zonesCache) {
+    const list = await cf('/zones?per_page=50');
+    zonesCache = new Map(list.map((z) => [z.name, { id: z.id, account: z.account.id }]));
+  }
+  return zonesCache;
+}
+
+// Konten: --account= / CF_ACCOUNT_ID erzwingt eins, sonst alle Konten der sichtbaren Zonen.
+async function accounts() {
+  const forced = args.find((a) => a.startsWith('--account='))?.split('=')[1] || process.env.CF_ACCOUNT_ID;
+  if (forced) return [forced];
+  return [...new Set([...(await zones()).values()].map((z) => z.account))];
+}
+
+async function allTunnels() {
+  const out = [];
+  for (const account of await accounts()) {
+    for (const t of await cf(`/accounts/${account}/cfd_tunnel?is_deleted=false`)) out.push({ ...t, account });
+  }
+  return out;
+}
+
+// Zone zu einem Hostnamen (längster Treffer, nur an Label-Grenzen).
+async function zoneFor(hostname) {
+  const alle = await zones();
+  const hit = [...alle.entries()]
+    .filter(([name]) => hostname === name || hostname.endsWith('.' + name))
+    .sort((a, b) => b[0].length - a[0].length)[0];
+  if (!hit) throw new Error(`Keine Zone für ${hostname} gefunden (Token sieht: ${[...alle.keys()].join(', ')})`);
+  return { name: hit[0], ...hit[1] };
+}
+
 async function findTunnel() {
   const wanted = args.find((a) => a.startsWith('--tunnel='))?.split('=')[1];
-  const tunnels = await cf(`/accounts/${ACCOUNT_ID}/cfd_tunnel?is_deleted=false`);
-  if (!tunnels.length) throw new Error('Kein Tunnel im Account gefunden');
+  const tunnels = await allTunnels();
+  if (!tunnels.length) throw new Error('Kein Tunnel gefunden');
   if (wanted) {
-    const t = tunnels.find((x) => x.name === wanted);
+    const t = tunnels.find((x) => x.name === wanted || x.id === wanted);
     if (!t) throw new Error(`Tunnel "${wanted}" nicht gefunden. Vorhanden: ${tunnels.map((x) => x.name).join(', ')}`);
     return t;
   }
   if (tunnels.length > 1) {
-    console.log('Mehrere Tunnel vorhanden:');
-    for (const t of tunnels) console.log(`  ${t.name} (${t.id}) – Status ${t.status}`);
-    console.log('Mit --tunnel=<name> auswählen.');
+    // Früher wurde hier stillschweigend der erste genommen – bei mehreren Konten ein Glücksspiel.
+    const liste = tunnels.map((t) => `  ${t.name} (${t.id}) – Status ${t.status}`).join('\n');
+    throw new Error(`Mehrere Tunnel vorhanden, mit --tunnel=<name> auswählen:\n${liste}`);
   }
   return tunnels[0];
 }
 
-const getConfig = (id) => cf(`/accounts/${ACCOUNT_ID}/cfd_tunnel/${id}/configurations`);
+const getConfig = (t) => cf(`/accounts/${t.account}/cfd_tunnel/${t.id}/configurations`);
 
 // „tunnels" und „create" arbeiten ohne ausgewählten Tunnel: der eine listet
 // alle, der andere legt einen an, der noch keine Konfiguration hat —
@@ -127,11 +160,11 @@ async function putConfig(tunnel, config, ingress) {
     console.log('\nDRY-RUN – nichts geschrieben. Mit --apply ausführen.');
     return;
   }
-  await cf(`/accounts/${ACCOUNT_ID}/cfd_tunnel/${tunnel.id}/configurations`, {
+  await cf(`/accounts/${tunnel.account}/cfd_tunnel/${tunnel.id}/configurations`, {
     method: 'PUT',
     body: JSON.stringify({ config: neu }),
   });
-  const nachher = await getConfig(tunnel.id);
+  const nachher = await getConfig(tunnel);
   console.log('\nGeschrieben. Stand danach:');
   showIngress(nachher.config?.ingress || []);
 }
@@ -146,17 +179,17 @@ function assertCatchAllLast(ingress) {
 
 const braucheTunnel = !OHNE_TUNNEL.includes(cmd);
 const tunnel = braucheTunnel ? await findTunnel() : null;
-const config = braucheTunnel ? await getConfig(tunnel.id) : null;
+const config = braucheTunnel ? await getConfig(tunnel) : null;
 const ingress = braucheTunnel ? structuredClone(config.config?.ingress || []) : [];
 
 switch (cmd) {
   // Reine Übersicht über alle Tunnel des Accounts — nötig, seit es mehr als
   // einen gibt und „list" nur den ausgewählten zeigt.
   case 'tunnels': {
-    const alle = await cf(`/accounts/${ACCOUNT_ID}/cfd_tunnel?is_deleted=false`);
+    const alle = await allTunnels();
     for (const t of alle) {
       const conns = t.connections?.length || 0;
-      console.log(`  ${t.name.padEnd(20)} ${t.id}  Status ${String(t.status).padEnd(10)} ${conns} Connector`);
+      console.log(`  ${t.name.padEnd(20)} ${t.id}  Status ${String(t.status).padEnd(10)} ${conns} Connector  Konto ${t.account.slice(0, 6)}…`);
     }
     break;
   }
@@ -167,6 +200,9 @@ switch (cmd) {
   case 'create': {
     const name = positional[1];
     if (!name) throw new Error('Aufruf: create <tunnel-name>');
+    const konten = await accounts();
+    if (konten.length > 1) throw new Error(`Mehrere Konten (${konten.map((k) => k.slice(0, 6) + '…').join(', ')}): mit --account=<id> wählen.`);
+    const ACCOUNT_ID = konten[0];
     const vorhanden = await cf(`/accounts/${ACCOUNT_ID}/cfd_tunnel?is_deleted=false`);
     let neu = vorhanden.find((t) => t.name === name);
 
@@ -264,10 +300,9 @@ switch (cmd) {
   case 'dns': {
     const [, hostname] = positional;
     if (!hostname) throw new Error('Aufruf: dns <hostname>');
-    const zone = Object.keys(ZONES).find((z) => hostname.endsWith(z));
-    if (!zone) throw new Error(`Zone für ${hostname} unbekannt – in ZONES ergänzen.`);
+    const zone = await zoneFor(hostname);
     const target = `${tunnel.id}.cfargotunnel.com`;
-    const vorhanden = await cf(`/zones/${ZONES[zone]}/dns_records?name=${encodeURIComponent(hostname)}`);
+    const vorhanden = await cf(`/zones/${zone.id}/dns_records?name=${encodeURIComponent(hostname)}`);
     if (vorhanden.length) {
       console.log(`Vorhanden: ${vorhanden.map((r) => `${r.type} ${r.name} → ${r.content} (proxied=${r.proxied})`).join(', ')}`);
       if (vorhanden.some((r) => r.type === 'CNAME' && r.content === target && r.proxied)) {
@@ -288,7 +323,7 @@ switch (cmd) {
     if (cname) {
       console.log(`Geplant: CNAME ${hostname} umbiegen ${cname.content} → ${target} (proxied)`);
       if (!APPLY) { console.log('DRY-RUN – nichts geschrieben.'); break; }
-      await cf(`/zones/${ZONES[zone]}/dns_records/${cname.id}`, {
+      await cf(`/zones/${zone.id}/dns_records/${cname.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ type: 'CNAME', name: hostname, content: target, proxied: true, ttl: 1 }),
       });
@@ -297,7 +332,7 @@ switch (cmd) {
     }
     console.log(`Geplant: CNAME ${hostname} → ${target} (proxied)`);
     if (!APPLY) { console.log('DRY-RUN – nichts geschrieben.'); break; }
-    await cf(`/zones/${ZONES[zone]}/dns_records`, {
+    await cf(`/zones/${zone.id}/dns_records`, {
       method: 'POST',
       body: JSON.stringify({ type: 'CNAME', name: hostname, content: target, proxied: true }),
     });
