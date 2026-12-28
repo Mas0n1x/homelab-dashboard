@@ -216,6 +216,13 @@ class ServerManager {
     return server;
   }
 
+  // Ist mit dieser ID der Rechner gemeint, auf dem das Backend selbst läuft? Die ID
+  // `local` allein sagt das nicht: nach einem Umzug kann der Eintrag per SSH auf einen
+  // anderen Server zeigen — dann muss alles (Docker, Dateien) dorthin gehen.
+  istDieserRechner(serverId) {
+    return serverId === 'local' && !this.connections.get(serverId)?.config?.ssh_host;
+  }
+
   removeServer(serverId) {
     if (serverId === 'local') {
       throw new Error('Cannot remove the local server');

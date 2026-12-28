@@ -16,6 +16,8 @@ interface TaskModalProps {
   isOpen: boolean;
   onClose: () => void;
   task: Task | null;
+  /** Vorbelegung für eine neue Aufgabe (aus der Schnelleingabe). */
+  vorlage?: TaskInput | null;
   projects: string[];
   saving?: boolean;
   onSave: (input: TaskInput, newSubtasks: string[]) => void;
@@ -30,6 +32,7 @@ export function TaskModal({
   isOpen,
   onClose,
   task,
+  vorlage,
   projects,
   saving = false,
   onSave,
@@ -56,8 +59,10 @@ export function TaskModal({
           dueDate: task.due_date || '',
           estimateMinutes: task.estimate_minutes ? String(task.estimate_minutes) : '',
         }
-      : EMPTY);
-  }, [isOpen, task]);
+      : vorlage
+        ? { ...EMPTY, title: vorlage.title, project: vorlage.project || '', priority: vorlage.priority || EMPTY.priority, dueDate: vorlage.dueDate || '' }
+        : EMPTY);
+  }, [isOpen, task, vorlage]);
 
   const submit = () => {
     if (!form.title.trim()) return;

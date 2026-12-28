@@ -21,10 +21,12 @@ const DEFAULT_LOCAL_PATH = '/srv';
 const DEFAULT_REMOTE_PATH = '/root';
 
 // Löst serverId auf eine SSH-Config auf (oder null für den lokalen Host-Mount).
+// `@host` steht immer für den Mount (alte Freigabelinks, siehe Migration 002).
 // Wirft, wenn der Server nicht existiert oder (noch) keinen SSH-Zugang hat.
 export function resolveTarget(serverId) {
-  if (!serverId || serverId === 'local') return { sshConfig: null };
-  const conn = serverManager.getConnection(serverId);
+  const id = serverId || 'local';
+  if (id === '@host' || serverManager.istDieserRechner(id)) return { sshConfig: null };
+  const conn = serverManager.getConnection(id);
   if (!conn) {
     const err = new Error(`Server "${serverId}" nicht gefunden`);
     err.statusCode = 404;

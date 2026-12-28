@@ -79,6 +79,7 @@ export default function TasksPage() {
   const [doneOpen, setDoneOpen] = useState(false);
   const [quick, setQuick] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [vorlage, setVorlage] = useState<TaskInput | null>(null);
   const [editing, setEditing] = useState<Task | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -134,7 +135,7 @@ export default function TasksPage() {
       for (const title of subtasks) await api.addSubtask(task.id, title);
       return task;
     },
-    onSuccess: () => { invalidate(); setModalOpen(false); setEditing(null); },
+    onSuccess: () => { invalidate(); setModalOpen(false); setEditing(null); setVorlage(null); setQuick(''); },
   });
 
   const updateMutation = useMutation({
@@ -206,19 +207,19 @@ export default function TasksPage() {
     toggleSubtaskMutation.mutate({ subId, done });
   };
 
+  // Die Schnelleingabe öffnet gleich das volle Fenster, damit alle Details beim
+  // Anlegen mitgehen. Noch einmal Enter im Titel legt sofort an.
   const quickAdd = () => {
     const parsed = parseQuickInput(quick);
     if (!parsed.title) return;
-    createMutation.mutate({
-      input: {
-        title: parsed.title,
-        project: parsed.project || '',
-        priority: parsed.priority || 'medium',
-        dueDate: parsed.dueDate || null,
-      },
-      subtasks: [],
+    setEditing(null);
+    setVorlage({
+      title: parsed.title,
+      project: parsed.project || '',
+      priority: parsed.priority || 'medium',
+      dueDate: parsed.dueDate || null,
     });
-    setQuick('');
+    setModalOpen(true);
   };
 
   const confirmDelete = (task: Task) => {
@@ -728,7 +729,7 @@ export default function TasksPage() {
             />
             <button
               onClick={quickAdd}
-              disabled={!quick.trim() || createMutation.isPending}
+              disabled={!quick.trim()}
               className="btn-primary disabled:opacity-30 flex-shrink-0 flex items-center justify-center gap-1.5 px-3 sm:px-5 h-12 min-w-[48px]"
               title="Aufgabe anlegen"
               aria-label="Aufgabe anlegen"
@@ -1059,8 +1060,9 @@ export default function TasksPage() {
 
       <TaskModal
         isOpen={modalOpen}
-        onClose={() => { setModalOpen(false); setEditing(null); }}
+        onClose={() => { setModalOpen(false); setEditing(null); setVorlage(null); }}
         task={editing ? (tasks.find(t => t.id === editing.id) ?? editing) : null}
+        vorlage={vorlage}
         projects={projects}
         saving={createMutation.isPending || saveMutation.isPending}
         onSave={(input, newSubtasks) => {

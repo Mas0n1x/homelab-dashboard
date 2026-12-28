@@ -26,6 +26,9 @@ export default function TerminalPage() {
   const xtermRef = useRef<any>(null);
   const fitAddonRef = useRef<any>(null);
 
+  // Aus der Server-Karte heraus: /terminal?server=<id> verbindet direkt.
+  const vorgewaehlt = useRef(false);
+
   const disconnect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'terminal-close' }));
@@ -120,6 +123,14 @@ export default function TerminalPage() {
       }
     });
   }, [accessToken]);
+
+  useEffect(() => {
+    if (vorgewaehlt.current || !accessToken) return;
+    const id = new URLSearchParams(window.location.search).get('server');
+    if (!id || !servers.some(s => s.id === id)) return;
+    vorgewaehlt.current = true;
+    connect(id);
+  }, [servers, accessToken, connect]);
 
   useEffect(() => {
     const handleResize = () => fitAddonRef.current?.fit();

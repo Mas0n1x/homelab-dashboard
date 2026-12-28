@@ -7,7 +7,7 @@
 
 import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
-import { ServerTable } from '@/components/fleet/ServerTable';
+import { ServerKarten } from '@/components/fleet/ServerKarten';
 import { HeroTiles } from '@/components/dashboard/HeroTiles';
 import { GreetingHeader } from '@/components/dashboard/GreetingHeader';
 import { FleetBentoGrid } from '@/components/fleet/FleetBentoGrid';
@@ -66,7 +66,7 @@ export default function FleetOverviewPage() {
                   </button>
                 </div>
               </div>
-              <ServerTable />
+              <ServerKarten />
             </div>
 
             {/* Betrieb — Änderungen, veraltete Images, Platten-Prognose, RAM-Trend.

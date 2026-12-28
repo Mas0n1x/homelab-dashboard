@@ -54,7 +54,7 @@ function mitZeitlimit(ziel, ms = DOCKER_ZEITLIMIT_MS) {
 // Wirft, wenn der Server existiert, aber keinen Docker-Zugriff hat (nur Monitoring).
 function dockerFor(req, zeitlimitMs = DOCKER_ZEITLIMIT_MS) {
   const serverId = req.query.serverId || 'local';
-  if (serverId === 'local') return undefined; // Service nutzt dann den lokalen Default
+  if (serverManager.istDieserRechner(serverId)) return undefined; // Service nutzt dann den lokalen Socket
   const docker = serverManager.getDocker(serverId);
   if (!docker) {
     const err = new Error(serverManager.getConnection(serverId)

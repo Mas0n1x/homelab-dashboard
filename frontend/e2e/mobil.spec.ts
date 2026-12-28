@@ -20,7 +20,7 @@ test.describe('Handy', () => {
     expect(Math.max(...breiten) - Math.min(...breiten)).toBeLessThanOrEqual(1);
   });
 
-  test('Aufgabe anlegen: Tippen auf Anlegen sendet sie ans Backend', async ({ page }) => {
+  test('Aufgabe anlegen: Anlegen öffnet das Fenster mit allen Feldern, Speichern sendet', async ({ page }) => {
     const gesendet: unknown[] = [];
     await mockApi(page, {
       '/api/tasks': (route) => {
@@ -31,6 +31,10 @@ test.describe('Handy', () => {
     await page.goto('/tasks');
     await page.getByPlaceholder('Neue Aufgabe hinzufügen...').fill('Milch kaufen');
     await page.getByRole('button', { name: 'Aufgabe anlegen' }).tap();
+    const fenster = page.locator('.modal-panel');
+    await expect(fenster.getByPlaceholder('Was ist zu tun?')).toHaveValue('Milch kaufen');
+    expect(gesendet).toHaveLength(0);
+    await fenster.getByRole('button', { name: 'Aufgabe anlegen' }).tap();
     await expect.poll(() => gesendet.length).toBeGreaterThan(0);
     expect(JSON.stringify(gesendet[0])).toContain('Milch kaufen');
   });

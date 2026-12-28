@@ -115,7 +115,7 @@ export async function discoverServices(serverId = 'local') {
 
         // Teilt der Container ein Docker-Netz mit dem Backend selbst, per
         // Compose-Servicename direkt ansprechbar statt über Host-IP/Port.
-        const sharesNetwork = serverId === 'local' && Object.keys(c.NetworkSettings?.Networks || {})
+        const sharesNetwork = serverManager.istDieserRechner(serverId) && Object.keys(c.NetworkSettings?.Networks || {})
           .some(n => SAME_NETWORK_NAMES.has(n));
         const sameNetworkUrl = sharesNetwork ? detectSameNetworkUrl(c.Ports, composeService || name) : null;
 

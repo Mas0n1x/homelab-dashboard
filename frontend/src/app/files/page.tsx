@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FolderOpen, Folder, File as FileIcon, ArrowUp, Upload, FolderPlus,
@@ -38,6 +38,12 @@ export default function FilesPage() {
   const [error, setError] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<{ serverId: string; path: string; name: string } | null>(null);
   const [sharesOpen, setSharesOpen] = useState(false);
+
+  // Aus der Server-Karte heraus: /files?server=<id>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('server');
+    if (id) setServerId(id);
+  }, []);
 
   const activeServer = servers.find(s => s.id === serverId) || servers[0];
   const activeId = activeServer?.id || '';

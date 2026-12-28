@@ -178,8 +178,9 @@ export async function fehler(id) {
   const nichtLesbar = [];
   await Promise.all(ziele.map(async (d) => {
     try {
-      const docker = d.serverId === 'local' ? undefined : serverManager.getDocker(d.serverId);
-      if (d.serverId !== 'local' && !docker) throw new Error('kein Docker-Zugriff');
+      const hier = serverManager.istDieserRechner(d.serverId);
+      const docker = hier ? undefined : serverManager.getDocker(d.serverId);
+      if (!hier && !docker) throw new Error('kein Docker-Zugriff');
       gruppiereFehler(await withTimeout(getContainerLogs(d.container, 300, docker), 10000, 'logs'), d.container, gruppen);
     } catch {
       nichtLesbar.push(d.container);
