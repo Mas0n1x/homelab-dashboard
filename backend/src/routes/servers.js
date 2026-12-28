@@ -5,10 +5,42 @@
  */
 import { Router } from 'express';
 import serverManager from '../services/serverManager.js';
+import * as steuerung from '../services/serverSteuerung.js';
+import { logAudit } from '../services/audit.js';
 import { statusUebersicht } from '../services/statusSummary.js';
 import { listeHostSchluessel, nimmHostSchluesselAn } from '../services/sshHostKeys.js';
 
 const router = Router();
+
+// ── Steuerung: Neustart, Updates, Dienste ──
+const steuern = (fn) => async (req, res) => {
+  try {
+    res.json(await fn(req) ?? { ok: true });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message });
+  }
+};
+
+router.get('/steuerung', steuern(() => steuerung.uebersicht(
+  serverManager.getAllServers().filter((s) => s.ssh_host).map((s) => s.id))));
+
+router.get('/:id/steuerung', steuern((req) => steuerung.status(req.params.id)));
+
+router.post('/:id/neustart', steuern(async (req) => {
+  await steuerung.neustart(req.params.id);
+  logAudit('server.reboot', req.params.id, null, req.user?.id);
+}));
+
+router.post('/:id/updates', steuern(async (req) => {
+  await steuerung.starteUpdates(req.params.id);
+  logAudit('server.updates', req.params.id, null, req.user?.id);
+}));
+
+router.post('/:id/dienste', steuern(async (req) => {
+  const { name, aktion } = req.body || {};
+  await steuerung.dienstAktion(req.params.id, name, aktion);
+  logAudit(`service.${aktion}`, name, { serverId: req.params.id }, req.user?.id);
+}));
 
 // Get all servers
 router.get('/', (req, res) => {

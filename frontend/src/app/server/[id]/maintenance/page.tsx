@@ -7,11 +7,11 @@
 
 import { useParams } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { GlassCard } from '@/components/ui/GlassCard';
 import { ProcessManager } from '@/components/maintenance/ProcessManager';
 import { NetworkInfo } from '@/components/maintenance/NetworkInfo';
 import { DiskHealth } from '@/components/maintenance/DiskHealth';
-import { UpdateStatus } from '@/components/maintenance/UpdateStatus';
-import { SystemdServices } from '@/components/maintenance/SystemdServices';
+import { SteuerungPanel } from '@/components/server/SteuerungPanel';
 
 export default function ServerMaintenancePage() {
   const params = useParams();
@@ -27,11 +27,8 @@ export default function ServerMaintenancePage() {
       {/* Process Manager - Full Width */}
       <ProcessManager serverId={serverId} />
 
-      {/* Updates + Services + Network + Disk */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <UpdateStatus serverId={serverId} />
-        <SystemdServices serverId={serverId} />
-      </div>
+      {/* Neustart, Updates, Dienste */}
+      <GlassCard><SteuerungPanel serverId={serverId} /></GlassCard>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <NetworkInfo serverId={serverId} />

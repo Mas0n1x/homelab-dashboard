@@ -430,21 +430,6 @@ export interface DiskIO {
   writeRate: number
 }
 
-export interface SystemdService {
-  name: string
-  status: string
-  cpu: number
-  mem: number
-}
-
-export interface UpdateStatus {
-  available: boolean
-  packages: { name: string; version: string }[]
-  count?: number
-  lastCheck: string | null
-  error: string | null
-}
-
 // ─── Aufgaben-Tracker ───
 
 export type TaskStatus = 'open' | 'doing' | 'done'

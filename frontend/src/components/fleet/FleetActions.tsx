@@ -46,19 +46,19 @@ export function FleetActions() {
 
   const updateMutation = useMutation({
     mutationFn: async () => {
-      return Promise.all(servers.map(async s => {
+      return Promise.all(servers.filter(s => s.ssh_host).map(async s => {
         try {
-          const r: any = await api.getUpdateStatus(s.id);
-          return { name: s.name, count: r?.count ?? r?.packages?.length ?? 0, ok: !r?.error };
+          return { name: s.name, count: (await api.getSteuerung(s.id)).pakete.length, ok: true };
         } catch { return { name: s.name, count: 0, ok: false }; }
       }));
     },
     onSuccess: (results) => {
       const total = results.reduce((a, r) => a + (r.count || 0), 0);
       const withUpd = results.filter(r => r.count > 0);
+      const stumm = results.filter(r => !r.ok).map(r => r.name);
       setResult({
-        ok: total === 0,
-        text: total > 0
+        ok: total === 0 && stumm.length === 0,
+        text: stumm.length && total === 0 ? `Nicht prüfbar: ${stumm.join(', ')}` : total > 0
           ? `${total} Paket-Updates verfügbar (${withUpd.map(r => `${r.name}: ${r.count}`).join(', ')})`
           : 'Alle Server aktuell — keine Paket-Updates',
       });

@@ -586,13 +586,25 @@ export const getMailDkim = (domain: string) => fetchApi(`/mail/admin/dkim/${enco
 
 // ─── Maintenance ───
 
-import type { Process, NetworkConfig, DiskHealthInfo, SystemdService, UpdateStatus } from '@/lib/types';
+import type { Process, NetworkConfig, DiskHealthInfo } from '@/lib/types';
 
 export const getProcesses = (serverId: string) => fetchApi<Process[]>(`/maintenance/${serverId}/processes`);
 export const getNetworkConfig = (serverId: string) => fetchApi<NetworkConfig>(`/maintenance/${serverId}/network`);
 export const getDiskHealth = (serverId: string) => fetchApi<DiskHealthInfo>(`/maintenance/${serverId}/disk-health`);
-export const getSystemdServices = (serverId: string) => fetchApi<SystemdService[]>(`/maintenance/${serverId}/systemd`);
-export const getUpdateStatus = (serverId: string) => fetchApi<UpdateStatus>(`/maintenance/${serverId}/updates`);
+export interface ServerSteuerung {
+  pakete: { name: string; version: string }[];
+  neustartNoetig: boolean;
+  updateLaeuft: boolean;
+  protokoll: string;
+  dienste: { name: string; aktiv: string; unter: string; text: string }[];
+}
+export type SteuerungUebersicht = Record<string, { updates: number; neustartNoetig: boolean }>;
+export const getSteuerungUebersicht = () => fetchApi<SteuerungUebersicht>('/servers/steuerung');
+export const getSteuerung = (serverId: string) => fetchApi<ServerSteuerung>(`/servers/${serverId}/steuerung`);
+export const serverNeustart = (serverId: string) => fetchApi(`/servers/${serverId}/neustart`, { method: 'POST' });
+export const serverUpdates = (serverId: string) => fetchApi(`/servers/${serverId}/updates`, { method: 'POST' });
+export const dienstAktion = (serverId: string, name: string, aktion: 'start' | 'stop' | 'restart') =>
+  fetchApi(`/servers/${serverId}/dienste`, { method: 'POST', body: JSON.stringify({ name, aktion }) });
 
 // ─── Discord-Bots (Steuerzentrale) ───
 // Übersicht aller Bots (Portfolio, SaleNet) inkl. Status.

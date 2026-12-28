@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { ArrowUpRight, Box, FileText, FolderOpen, Loader2, Play, Power, RotateCw, SquareTerminal } from 'lucide-react';
+import { ArrowUpRight, Box, FileText, FolderOpen, Loader2, Play, Power, RotateCw, SlidersHorizontal, SquareTerminal } from 'lucide-react';
 import * as api from '@/lib/api';
 import type { ProxmoxGast, ProxmoxStatus } from '@/lib/api';
 import { zahl } from '@/lib/formatters';
@@ -20,6 +20,8 @@ import { useServerStore } from '@/stores/serverStore';
 import { useFleetStore, type ServerData } from '@/stores/fleetStore';
 import type { Server as ServerType } from '@/lib/types';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Modal } from '@/components/ui/Modal';
+import { SteuerungPanel } from '@/components/server/SteuerungPanel';
 import { berechneMetriken } from './useServerMetrics';
 import { StatusBadges, daysUntil, formatBytes, kurzeLaufzeit, relativeTime, useCardNav, useTunnel } from './serverCardShared';
 
@@ -72,7 +74,7 @@ function Kopf({ an, name, unterzeile, children }: { an: boolean; name: string; u
   );
 }
 
-const KNOPF = 'flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[44px] sm:min-h-[38px] px-1 sm:px-2 rounded-lg border border-white/[0.06] bg-white/[0.02] text-[12px] text-white/65 hover:text-white hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-accent/60 transition-colors disabled:opacity-25 disabled:pointer-events-none';
+const KNOPF = 'flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-0 px-1 rounded-lg border border-white/[0.06] bg-white/[0.02] text-[12px] text-white/65 hover:text-white hover:bg-white/[0.07] focus-visible:ring-2 focus-visible:ring-accent/60 transition-colors disabled:opacity-25 disabled:pointer-events-none';
 
 type Aktion = (g: ProxmoxGast, aktion: string, text: string, frage?: string) => void;
 
@@ -97,8 +99,9 @@ function Energie({ gast: g, beschaeftigt, onAktion }: { gast?: ProxmoxGast; besc
 
 interface KartenProps { gast?: ProxmoxGast; beschaeftigt: boolean; onAktion: Aktion }
 
-function ServerKarte({ server, data, probleme, m, ...aktionen }: KartenProps & {
+function ServerKarte({ server, data, probleme, m, wartung, onSteuern, ...aktionen }: KartenProps & {
   server: ServerType; data: ServerData; probleme: Problem[]; m: ReturnType<typeof berechneMetriken>;
+  wartung?: { updates: number; neustartNoetig: boolean }; onSteuern: () => void;
 }) {
   const router = useRouter();
   const nav = useCardNav(server);
@@ -157,12 +160,22 @@ function ServerKarte({ server, data, probleme, m, ...aktionen }: KartenProps & {
         </ul>
       )}
 
-      <div className="grid grid-cols-4 gap-1.5 mt-auto">
+      {wartung && (wartung.updates > 0 || wartung.neustartNoetig) && (
+        <button className="self-start text-[12px] text-sky-300/80 hover:text-sky-200 underline-offset-2 hover:underline"
+          onClick={e => { e.stopPropagation(); onSteuern(); }} onKeyDown={e => e.stopPropagation()}>
+          {[wartung.updates > 0 && `${wartung.updates} ${wartung.updates === 1 ? 'Update' : 'Updates'}`, wartung.neustartNoetig && 'Neustart nötig'].filter(Boolean).join(' · ')}
+        </button>
+      )}
+
+      <div className="grid grid-cols-5 gap-1.5 mt-auto">
         {knoepfe.map(k => (
           <button key={k.label} className={KNOPF} disabled={!k.an} onClick={oeffne(k.ziel)} onKeyDown={e => e.stopPropagation()}>
-            <k.icon className="w-3.5 h-3.5 flex-shrink-0" /><span className="max-w-full truncate text-[10px] sm:text-[12px]">{k.label}</span>
+            <k.icon className="w-3.5 h-3.5 flex-shrink-0" /><span className="max-w-full truncate text-[10px] sm:text-[11px]">{k.label}</span>
           </button>
         ))}
+        <button className={KNOPF} disabled={!server.ssh_host} onClick={e => { e.stopPropagation(); onSteuern(); }} onKeyDown={e => e.stopPropagation()}>
+          <SlidersHorizontal className="w-3.5 h-3.5 flex-shrink-0" /><span className="max-w-full truncate text-[10px] sm:text-[11px]">Steuern</span>
+        </button>
       </div>
     </div>
   );
@@ -201,6 +214,9 @@ export function ServerKarten() {
   const qc = useQueryClient();
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string } | null>(null);
   const [aktiv, setAktiv] = useState<number | null>(null);
+
+  const [gesteuert, setGesteuert] = useState<ServerType | null>(null);
+  const { data: wartung } = useQuery({ queryKey: ['steuerung-uebersicht'], queryFn: api.getSteuerungUebersicht, staleTime: 5 * 60 * 1000, retry: false });
 
   const { data: pve } = useQuery<ProxmoxStatus>({
     queryKey: ['proxmox-status'],
@@ -256,7 +272,7 @@ export function ServerKarten() {
       return {
         key: s.id,
         rang: probleme.some(p => p.stufe === 'crit') ? 2 : probleme.length ? 1 : 0,
-        knoten: <ServerKarte server={s} data={data} m={m} probleme={probleme} gast={gastVon.get(s.id)} beschaeftigt={aktiv != null && gastVon.get(s.id)?.vmid === aktiv} onAktion={onAktion} />,
+        knoten: <ServerKarte wartung={wartung?.[s.id]} onSteuern={() => setGesteuert(s)} server={s} data={data} m={m} probleme={probleme} gast={gastVon.get(s.id)} beschaeftigt={aktiv != null && gastVon.get(s.id)?.vmid === aktiv} onAktion={onAktion} />,
       };
     });
 
@@ -286,6 +302,9 @@ export function ServerKarten() {
           Proxmox: Snapshots &amp; Aufgaben <ArrowUpRight className="w-3 h-3" />
         </Link>
       )}
+      <Modal isOpen={!!gesteuert} onClose={() => setGesteuert(null)} title={gesteuert ? `${kurzName(gesteuert.name)} steuern` : ''} size="lg">
+        {gesteuert && <SteuerungPanel serverId={gesteuert.id} />}
+      </Modal>
       {meldung && (
         <div role="status" className={clsx('glass-card px-4 py-2 text-[12px]', meldung.ok ? 'text-emerald-300' : 'text-red-300')}>
           {meldung.ok ? '✓ ' : '⚠ '}{meldung.text}
