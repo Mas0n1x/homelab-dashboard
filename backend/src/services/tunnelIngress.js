@@ -18,10 +18,10 @@
  * gemäß (Umzug, DHCP) — der Port ist der stabile Teil.
  */
 
-const ACCOUNT_ID = process.env.CF_ACCOUNT_ID || '2916e63238fd7f5347e2b5a250125c9b';
+const ACCOUNT_ID = process.env.CF_ACCOUNT_ID || '1e0cbd0d4ae08210b1ca41fc3f6a6bb0';
 // Der Tunnel, der den lokalen Server frontet (seit dem Umzug Masons VPS, vorher
 // der Pi-Tunnel „zuhause.max"). Bei Bedarf per .env übersteuern.
-const PI_TUNNEL_NAME = process.env.CF_PI_TUNNEL_NAME || 'masons-vps2';
+const PI_TUNNEL_NAME = process.env.CF_PI_TUNNEL_NAME || 'masons-vps2-neu';
 const TTL_MS = 10 * 60 * 1000;
 
 let cache = { at: 0, map: new Map() };

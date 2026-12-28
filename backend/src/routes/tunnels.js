@@ -6,7 +6,7 @@
 import { Router } from 'express';
 
 const router = Router();
-const ACCOUNT_ID = process.env.CF_ACCOUNT_ID || '2916e63238fd7f5347e2b5a250125c9b';
+const ACCOUNT_ID = process.env.CF_ACCOUNT_ID || '1e0cbd0d4ae08210b1ca41fc3f6a6bb0';
 
 // 30s-Cache, damit die CF-API nicht bei jedem Request getroffen wird.
 let cache = { at: 0, data: [] };
