@@ -384,7 +384,47 @@ const startStatusUpdater = () => {
     if (_statusInterval.unref) _statusInterval.unref();
 };
 
+// Freie Ankündigung (aus dem SaleNet-Admin): Markdown-Text in den Ankündigungskanal.
+// ping: 'none' | 'everyone'. publish: in Ankündigungskanälen an folgende Server weitergeben.
+const postAnnouncement = async ({ title, text, ping = 'none', publish = false }) => {
+    const body = String(text || '').trim();
+    if (!body) throw new Error('Text fehlt');
+    const head = String(title || '').trim();
+    let content = (head ? `## ${head.slice(0, 120)}\n\n` : '') + body;
+    if (ping === 'everyone') content = '@everyone\n' + content;
+    if (content.length > 2000) throw new Error(`Zu lang: ${content.length} von 2000 Zeichen`);
+    const ch = await fetchTextChannel(Settings.get('content_announce_channel_id'));
+    const sent = await ch.send({ content, allowedMentions: { parse: ping === 'everyone' ? ['everyone'] : [] } });
+    let published = false;
+    if (publish && ch.type === 5) { // GuildAnnouncement
+        try { await sent.crosspost(); published = true; } catch (e) { console.warn('[CONTENT] Veröffentlichen fehlgeschlagen:', e.message); }
+    }
+    return { id: sent.id, url: sent.url, published };
+};
+
+// Überblick für den SaleNet-Admin: Bot online? Welche Kanäle sind eingestellt? Laufende Wartung?
+const discordOverview = async () => {
+    const keys = { announce: 'content_announce_channel_id', rules: 'content_rules_channel_id', products: 'content_products_channel_id', links: 'content_links_channel_id', status: 'content_status_channel_id' };
+    const channels = {};
+    for (const [k, key] of Object.entries(keys)) {
+        const id = Settings.get(key);
+        let name = null;
+        if (id && state.client && state.status === 'online') {
+            try { name = (await state.client.channels.fetch(id))?.name || null; } catch (e) { name = null; }
+        }
+        channels[k] = id ? { id, name } : null;
+    }
+    return {
+        online: state.status === 'online',
+        guild: state.guild ? state.guild.name : null,
+        channels,
+        maintenance: getActiveMaintenance(),
+    };
+};
+
 module.exports = {
+    postAnnouncement,
+    discordOverview,
     buildRulesEmbed,
     buildProductsEmbeds,
     buildLinksEmbed,

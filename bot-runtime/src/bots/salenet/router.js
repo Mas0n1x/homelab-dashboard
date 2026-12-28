@@ -113,10 +113,24 @@ function createSalenetRouter() {
         case 'subscription_cancelled': case 'instance_created':
           await discordNotifier.notifyLifecycle(type, payload || {}); break;
         case 'incident': await discordNotifier.notifyIncident(payload, payload?.action || 'created'); break;
+        // Steuerung aus dem SaleNet-Admin (Ankündigungen, Inhalte, Wartung) – Antwort geht an SaleNet zurück
+        case 'announce': return res.json({ success: true, ...(await contentPoster.postAnnouncement(payload || {})) });
+        case 'content': {
+          const posters = { rules: contentPoster.postRules, products: contentPoster.postProducts, links: contentPoster.postLinks, status: contentPoster.postOrUpdateStatus };
+          const fn = posters[payload?.what];
+          if (!fn) return res.status(400).json({ error: 'Unbekannter Inhalt' });
+          await fn();
+          return res.json({ success: true });
+        }
+        case 'maintenance':
+          if (payload?.action === 'start') return res.json({ success: true, message_id: await contentPoster.postMaintenance(payload) });
+          if (payload?.action === 'end') return res.json({ success: true, cleared: await contentPoster.clearMaintenance({ announce: !!payload.announce }) });
+          return res.status(400).json({ error: 'Unbekannte Wartungs-Aktion' });
+        case 'discord_overview': return res.json({ success: true, ...(await contentPoster.discordOverview()) });
         default: return res.status(400).json({ error: 'Unbekannter Event-Typ' });
       }
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: e.message }); }
+    } catch (e) { res.status(e.message && /fehlt|Zu lang|Kein Channel|nicht online|nicht erreichbar|gültige|muss nach/.test(e.message) ? 400 : 500).json({ error: e.message }); }
   });
 
   return router;
