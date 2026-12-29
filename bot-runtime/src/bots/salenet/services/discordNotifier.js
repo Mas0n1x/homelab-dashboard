@@ -6,13 +6,25 @@ const { EmbedBuilder } = require('discord.js');
 const Settings = require('../models/Settings');
 const { state } = require('../bot/state');
 
-const safeSend = async (channelId, embed) => {
+// Wer bei wichtigen Meldungen markiert wird: Einstellung, sonst der Server-Inhaber.
+const mentionId = () => {
+    const id = String(Settings.get('discord_notify_mention_user_id') || state.guild?.ownerId || '');
+    return /^\d{5,25}$/.test(id) ? id : null;
+};
+
+const safeSend = async (channelId, embed, { ping = true } = {}) => {
     if (!channelId) return;
     if (!state.client || state.status !== 'online') return;
     try {
         const channel = await state.client.channels.fetch(channelId);
         if (!channel || !channel.isTextBased()) return;
-        await channel.send({ embeds: [embed] });
+        const id = ping ? mentionId() : null;
+        await channel.send({
+            ...(id ? { content: `<@${id}>` } : {}),
+            embeds: [embed],
+            // Nur diese eine Person, nie Erwähnungen aus Kundentexten
+            allowedMentions: { users: id ? [id] : [] },
+        });
     } catch (err) {
         console.error('[NOTIFIER] send failed:', err.message);
     }
@@ -96,13 +108,15 @@ const LIFECYCLE = {
     cancellation: { title: 'Kündigung eingegangen', color: 0xF59E0B, key: 'discord_notify_incidents_channel_id' },
     subscription_cancelled: { title: 'Abo beendet', color: 0xDC2626, key: 'discord_notify_incidents_channel_id' },
     payment_failed: { title: 'Zahlung fehlgeschlagen', color: 0xDC2626, key: 'discord_notify_incidents_channel_id' },
-    subscription_renewed: { title: 'Abo verlängert', color: 0x10B981, key: 'discord_notify_orders_channel_id' },
-    instance_created: { title: 'Neue Instanz angelegt', color: 0x3B82F6, key: 'discord_notify_orders_channel_id' },
+    subscription_renewed: { title: 'Abo verlängert', color: 0x10B981, key: 'discord_notify_orders_channel_id', ping: false },
+    // Kommt direkt nach der Bestellung, die schon markiert hat
+    instance_created: { title: 'Neue Instanz angelegt', color: 0x3B82F6, key: 'discord_notify_orders_channel_id', ping: false },
+    instance_ready: { title: 'Instanz wartet auf deine Freigabe', color: 0xFF4D7D, key: 'discord_notify_orders_channel_id' },
 };
 const LIFECYCLE_LABELS = {
     name: 'Name', customer_email: 'Kunde', email: 'E-Mail', contract_type: 'Vertrag', cancel_type: 'Art',
     cancel_date: 'Zum', attempt: 'Versuch', amount_due: 'Betrag (€)', licenses: 'Lizenzen',
-    modules: 'Module', instance_id: 'Instanz', stripe_subscription_id: 'Abo-ID',
+    host: 'Adresse', modules: 'Module', instance_id: 'Instanz', stripe_subscription_id: 'Abo-ID',
 };
 const notifyLifecycle = (type, payload) => {
     const def = LIFECYCLE[type];
@@ -118,7 +132,7 @@ const notifyLifecycle = (type, payload) => {
         }));
     const embed = new EmbedBuilder().setColor(def.color).setTitle(def.title).setTimestamp();
     if (fields.length) embed.addFields(fields.slice(0, 25));
-    safeSend(channelId, embed);
+    safeSend(channelId, embed, { ping: def.ping !== false });
 };
 
 const sendTestNotification = async (channelId) => {
