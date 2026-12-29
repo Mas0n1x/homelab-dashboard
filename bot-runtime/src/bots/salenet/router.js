@@ -111,6 +111,7 @@ function createSalenetRouter() {
         case 'affiliate': await discordNotifier.notifyNewAffiliate(payload); break;
         case 'cancellation': case 'subscription_renewed': case 'payment_failed':
         case 'subscription_cancelled': case 'instance_created': case 'instance_ready':
+        case 'instance_live': case 'instance_failed': case 'support_ticket':
           await discordNotifier.notifyLifecycle(type, payload || {}); break;
         case 'incident': await discordNotifier.notifyIncident(payload, payload?.action || 'created'); break;
         // Steuerung aus dem SaleNet-Admin (Ankündigungen, Inhalte, Wartung) – Antwort geht an SaleNet zurück

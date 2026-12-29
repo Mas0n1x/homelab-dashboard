@@ -112,11 +112,14 @@ const LIFECYCLE = {
     // Kommt direkt nach der Bestellung, die schon markiert hat
     instance_created: { title: 'Neue Instanz angelegt', color: 0x3B82F6, key: 'discord_notify_orders_channel_id', ping: false },
     instance_ready: { title: 'Instanz wartet auf deine Freigabe', color: 0xFF4D7D, key: 'discord_notify_orders_channel_id' },
+    instance_live: { title: 'Instanz läuft', color: 0x10B981, key: 'discord_notify_orders_channel_id', ping: false },
+    instance_failed: { title: 'Instanz ließ sich nicht einrichten', color: 0xDC2626, key: 'discord_notify_incidents_channel_id' },
+    support_ticket: { title: 'Support-Anfrage im Kundenportal', color: 0x6AA6FF, key: 'discord_notify_contacts_channel_id' },
 };
 const LIFECYCLE_LABELS = {
     name: 'Name', customer_email: 'Kunde', email: 'E-Mail', contract_type: 'Vertrag', cancel_type: 'Art',
     cancel_date: 'Zum', attempt: 'Versuch', amount_due: 'Betrag (€)', licenses: 'Lizenzen',
-    host: 'Adresse', modules: 'Module', instance_id: 'Instanz', stripe_subscription_id: 'Abo-ID',
+    host: 'Adresse', category: 'Bereich', subject: 'Betreff', message: 'Nachricht', error: 'Fehler', modules: 'Module', instance_id: 'Instanz', stripe_subscription_id: 'Abo-ID',
 };
 const notifyLifecycle = (type, payload) => {
     const def = LIFECYCLE[type];
