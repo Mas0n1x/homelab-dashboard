@@ -25,7 +25,8 @@ export function SteuerungPanel({ serverId }: { serverId: string }) {
   const { data, error, isLoading } = useQuery({
     queryKey: key,
     queryFn: () => api.getSteuerung(serverId),
-    refetchInterval: q => (q.state.data?.updateLaeuft ? 4000 : 30000),
+    // Nach einem Fehler schnell nachfragen: meist startet nur gerade etwas neu.
+    refetchInterval: q => (q.state.status === 'error' || q.state.data?.updateLaeuft ? 4000 : 30000),
     retry: false,
   });
 
@@ -45,7 +46,15 @@ export function SteuerungPanel({ serverId }: { serverId: string }) {
   };
 
   if (isLoading) return <p className="py-6 text-center text-xs text-white/50">Frage den Server ab…</p>;
-  if (error || !data) return <p className="py-6 text-center text-xs text-red-300">{(error as Error)?.message ?? 'Nicht erreichbar'}</p>;
+  if (!data) {
+    const text = (error as Error | null)?.message ?? 'Nicht erreichbar';
+    // 502/503/504 ohne Text: Dashboard oder Server sind kurz weg, etwa weil ein Update Docker neu startet.
+    return (
+      <p className="py-6 text-center text-xs text-amber-300">
+        {/\b50[234]\b|fetch/i.test(text) ? 'Gerade nicht erreichbar, vermutlich startet etwas neu. Ich versuche es weiter …' : text}
+      </p>
+    );
+  }
 
   const dienste = data.dienste.filter(d => d.name.toLowerCase().includes(suche.trim().toLowerCase()));
 

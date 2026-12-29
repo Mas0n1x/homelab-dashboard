@@ -4,13 +4,16 @@
  * Licensed under the MIT License.
  */
 import { Router } from 'express';
+import { pipeline } from 'stream/promises';
 import serverManager from '../services/serverManager.js';
 import { logAudit } from '../services/audit.js';
 import {
   listRemoteDir, readRemoteFileBuffer, writeRemoteFileBuffer, mkdirRemote, removeRemote,
+  streamRemoteFile, writeRemoteStream,
 } from '../services/sshFile.js';
 import {
   listLocalDir, readLocalFileBuffer, writeLocalFileBuffer, mkdirLocal, removeLocal,
+  openLocalFile, writeLocalStream,
 } from '../services/localFiles.js';
 
 const router = Router();
@@ -119,15 +122,21 @@ router.get('/download', async (req, res) => {
     const targetPath = req.query.path;
     if (!targetPath) return res.status(400).json({ error: 'path ist erforderlich' });
 
-    const buffer = sshConfig
-      ? await readRemoteFileBuffer(sshConfig, targetPath)
-      : await readLocalFileBuffer(targetPath);
-
-    const name = targetPath.split('/').pop() || 'download';
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name)}"`);
-    res.send(buffer);
+    const kopf = (size) => {
+      const name = targetPath.split('/').pop() || 'download';
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Length', String(size));
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name)}"`);
+    };
+    if (sshConfig) {
+      await streamRemoteFile(sshConfig, targetPath, (size) => { kopf(size); return res; });
+    } else {
+      const { size, stream } = await openLocalFile(targetPath);
+      kopf(size);
+      await pipeline(stream, res);
+    }
   } catch (error) {
+    if (res.headersSent) return res.destroy();
     fail(res, error, 'Datei konnte nicht heruntergeladen werden');
   }
 });
@@ -145,16 +154,13 @@ router.post('/upload', async (req, res) => {
 
     const { sshConfig } = resolveTarget(req.query.serverId);
 
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const buffer = Buffer.concat(chunks);
-
     const targetPath = `${dir.replace(/\/$/, '')}/${fileName}`;
-    if (sshConfig) await writeRemoteFileBuffer(sshConfig, targetPath, buffer);
-    else await writeLocalFileBuffer(targetPath, buffer);
+    const size = sshConfig
+      ? await writeRemoteStream(sshConfig, targetPath, req)
+      : await writeLocalStream(targetPath, req);
 
     logAudit('files.upload', targetPath, req.query.serverId || 'local', req.user?.id);
-    res.json({ ok: true, path: targetPath, size: buffer.length });
+    res.json({ ok: true, path: targetPath, size });
   } catch (error) {
     fail(res, error, 'Upload fehlgeschlagen');
   }

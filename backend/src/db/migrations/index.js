@@ -7,8 +7,9 @@
 // und in einer Transaktion. Neue Migrationen hier unten anhängen, nie ändern.
 import * as m001 from './001-login-sperre.js';
 import * as m002 from './002-freigaben-host.js';
+import * as m003 from './003-passkeys.js';
 
-const MIGRATIONEN = [m001, m002];
+const MIGRATIONEN = [m001, m002, m003];
 
 export function ausfuehren(db) {
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT DEFAULT (datetime(\'now\')))');

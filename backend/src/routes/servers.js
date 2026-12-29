@@ -10,6 +10,8 @@ import { logAudit } from '../services/audit.js';
 import { statusUebersicht } from '../services/statusSummary.js';
 import { listeHostSchluessel, nimmHostSchluesselAn } from '../services/sshHostKeys.js';
 
+import { ohnePasswort } from '../services/urlGeheimnis.js';
+
 const router = Router();
 
 // ── Steuerung: Neustart, Updates, Dienste ──
@@ -45,7 +47,7 @@ router.post('/:id/dienste', steuern(async (req) => {
 // Get all servers
 router.get('/', (req, res) => {
   try {
-    const servers = serverManager.getAllServers();
+    const servers = serverManager.getAllServers().map(ohnePasswort);
     res.json(servers);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch servers', message: error.message });
@@ -92,7 +94,7 @@ router.post('/', (req, res) => {
       return res.status(400).json({ error: 'Name and host are required' });
     }
     const server = serverManager.addServer({ name, host, glancesUrl, dockerSocket, dockerHost, sshHost, sshPort, sshUser, sshKeyPath });
-    res.status(201).json(server);
+    res.status(201).json(ohnePasswort(server));
   } catch (error) {
     res.status(500).json({ error: 'Failed to add server', message: error.message });
   }
@@ -105,7 +107,7 @@ router.put('/:id', (req, res) => {
     if (!server) {
       return res.status(404).json({ error: 'Server not found' });
     }
-    res.json(server);
+    res.json(ohnePasswort(server));
   } catch (error) {
     res.status(500).json({ error: 'Failed to update server', message: error.message });
   }

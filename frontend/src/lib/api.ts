@@ -194,6 +194,20 @@ export const getSessions = () => fetchApi<Session[]>('/auth/sessions');
 export const endSession = (id: string) => fetchApi(`/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const endOtherSessions = () => fetchApi('/auth/sessions/others', { method: 'POST' });
 
+// Passkeys (zweiter Faktor). Eigener Weg, damit die Fehlertexte des Servers ankommen.
+export interface Passkey { id: string; name: string; adresse: string; angelegt: string; genutzt: string | null }
+async function mitMeldung<T>(endpoint: string, body?: unknown): Promise<T> {
+  const res = await authedFetch(endpoint, body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) });
+  const daten = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(daten.error || `Fehler ${res.status}`);
+  return daten as T;
+}
+export const getPasskeys = () => mitMeldung<{ passkeys: Passkey[]; codes: number }>('/auth/passkeys');
+export const passkeyStart = (password: string) => mitMeldung<{ ticket: string; options: any }>('/auth/passkeys/start', { password });
+export const passkeyFertig = (ticket: string, response: unknown, name: string) => mitMeldung<{ codes: string[] | null }>('/auth/passkeys/finish', { ticket, response, name });
+export const passkeyCodes = (password: string) => mitMeldung<{ codes: string[] }>('/auth/passkeys/codes', { password });
+export const passkeyEntfernen = (id: string, password: string) => mitMeldung(`/auth/passkeys/${encodeURIComponent(id)}/entfernen`, { password });
+
 // Zustellung der Meldungen
 export type DeliveryMode = 'dringend' | 'sofort' | 'gesammelt';
 export interface AlertDelivery { quiet: { enabled: boolean; from: string; to: string }; digestAt: string; modes: Record<string, DeliveryMode> }
@@ -325,6 +339,7 @@ export interface BackupZentrale {
     test: { am: string; ok: boolean; detail: string; stand: string } | null;
     offsite: { aktiv: boolean; letzte: { am: string; ok: boolean; error?: string; dateien?: number; entfernt?: number } | null };
   };
+  host: { status: BackupStand; letzte: string; mb: number | null; ziel: string | null } | null;
   proxmox: {
     konfiguriert: boolean; fehler?: string;
     gaeste: { vmid: number; name: string; typ: string; status: BackupStand; letzte: string | null; groesse: number | null; anzahl: number; ziel: string | null; zeitplan: string | null }[];

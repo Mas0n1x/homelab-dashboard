@@ -9,12 +9,14 @@
 import express, { Router } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
+import { pipeline } from 'stream/promises';
 import bcrypt from 'bcryptjs';
 import { getDb } from '../services/database.js';
 import { logAudit } from '../services/audit.js';
 import { JWT_SECRET } from '../services/auth.js';
-import { listRemoteDir, readRemoteFileBuffer } from '../services/sshFile.js';
-import { resolveLocalPath } from '../services/localFiles.js';
+import { listRemoteDir, streamRemoteFile } from '../services/sshFile.js';
+import { istGeschuetzt } from '../services/geschuetzt.js';
+import { resolveLocalPath, openLocalFile } from '../services/localFiles.js';
 import { resolveTarget } from './files.js';
 import { clientIp } from '../middleware/clientIp.js';
 
@@ -98,7 +100,7 @@ sharesAdminRoutes.post('/', async (req, res) => {
   try {
     const { serverId, path: pfad, expiresInHours, password, maxDownloads } = req.body || {};
     if (!pfad || typeof pfad !== 'string') return res.status(400).json({ error: 'path ist erforderlich' });
-    if (SENSIBEL.test(pfad)) return res.status(400).json({ error: 'Diese Datei enthält Zugangsdaten und lässt sich nicht freigeben.' });
+    if (SENSIBEL.test(pfad) || istGeschuetzt(pfad)) return res.status(400).json({ error: 'Diese Datei enthält Zugangsdaten und lässt sich nicht freigeben.' });
 
     const info = await dateiInfo(serverId, pfad);
     if (!info) return res.status(404).json({ error: 'Datei nicht gefunden' });
@@ -197,39 +199,35 @@ sharePublicRoutes.get('/:token/file', async (req, res) => {
 
   try {
     const { sshConfig } = resolveTarget(row.server_id);
-    let stream = null;
-    let buffer = null;
-    let laenge;
+
+    // Zählen und Limit atomar prüfen, erst dann ausliefern. Liefert false, wenn das Limit erreicht ist.
+    const beginn = (laenge) => {
+      const z = getDb().prepare(
+        "UPDATE shares SET downloads = downloads + 1, last_download_at = datetime('now') WHERE id = ? AND revoked = 0 AND (max_downloads IS NULL OR downloads < max_downloads)"
+      ).run(row.id);
+      if (!z.changes) {
+        res.status(410).json({ error: 'Das Download-Limit dieses Links ist erreicht.' });
+        return false;
+      }
+      logAudit('share.download', row.path, { id: row.id, ip: clientIp(req) }, null);
+
+      const ascii = row.name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Length', String(laenge));
+      res.setHeader('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(row.name)}`);
+      return true;
+    };
+
     if (sshConfig) {
-      buffer = await readRemoteFileBuffer(sshConfig, row.path);
-      laenge = buffer.length;
+      await streamRemoteFile(sshConfig, row.path, (size) => (beginn(size) ? res : null));
     } else {
-      const { containerPath } = resolveLocalPath(row.path);
-      const st = await fs.promises.stat(containerPath);
-      if (!st.isFile()) return res.status(404).json({ error: 'Die Datei ist nicht mehr verfügbar.' });
-      laenge = st.size;
-      stream = fs.createReadStream(containerPath);
+      const { size, stream } = await openLocalFile(row.path);
+      if (!beginn(size)) return stream.destroy();
+      await pipeline(stream, res);
     }
-
-    // Zählen und Limit atomar prüfen, erst dann ausliefern
-    const z = getDb().prepare(
-      "UPDATE shares SET downloads = downloads + 1, last_download_at = datetime('now') WHERE id = ? AND revoked = 0 AND (max_downloads IS NULL OR downloads < max_downloads)"
-    ).run(row.id);
-    if (!z.changes) {
-      stream?.destroy();
-      return res.status(410).json({ error: 'Das Download-Limit dieses Links ist erreicht.' });
-    }
-    logAudit('share.download', row.path, { id: row.id, ip: clientIp(req) }, null);
-
-    const ascii = row.name.replace(/[^\x20-\x7e]|["\\]/g, '_');
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Length', String(laenge));
-    res.setHeader('Content-Disposition', `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(row.name)}`);
-    if (buffer) return res.end(buffer);
-    stream.on('error', () => res.destroy());
-    stream.pipe(res);
   } catch {
-    if (!res.headersSent) res.status(404).json({ error: 'Die Datei ist nicht mehr verfügbar.' });
+    if (res.headersSent) return res.destroy();
+    res.status(404).json({ error: 'Die Datei ist nicht mehr verfügbar.' });
   }
 });

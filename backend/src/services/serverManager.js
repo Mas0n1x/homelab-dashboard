@@ -3,6 +3,7 @@
  * Copyright (c) 2024-2026 DEV Mas0n1x.
  * Licensed under the MIT License.
  */
+import { mitAltemPasswort } from './urlGeheimnis.js';
 import Docker from 'dockerode';
 import fs from 'fs';
 import { getDb } from './database.js';
@@ -264,7 +265,9 @@ class ServerManager {
       if (col && !seen.has(col)) {
         seen.add(col);
         fields.push(`${col} = ?`);
-        values.push(value);
+        values.push(col === 'glances_url'
+          ? mitAltemPasswort(value, db.prepare('SELECT glances_url FROM servers WHERE id = ?').get(serverId)?.glances_url)
+          : value);
       }
     }
 

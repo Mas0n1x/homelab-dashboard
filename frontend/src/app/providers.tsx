@@ -26,7 +26,7 @@ function WebSocketManager({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     api.getServers()
       .then((servers: any) => setServers(Array.isArray(servers) ? servers : []))
-      .catch(() => setServers([{ id: 'local', name: 'Raspberry Pi 5', host: '192.168.2.103', is_local: 1, glances_url: null, docker_socket: null, docker_host: null, status: 'connected', lastSeen: null }]));
+      .catch(() => setServers([{ id: 'local', name: 'Raspberry Pi 5', host: 'localhost', is_local: 1, glances_url: null, docker_socket: null, docker_host: null, status: 'connected', lastSeen: null }]));
   }, [setServers]);
 
   return (

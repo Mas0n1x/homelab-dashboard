@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Härtung der Cerberus-VMs (Mason .211, LawNet .212). Als root auf der jeweiligen VM ausführen:
-#   ssh max@192.168.178.211 'sudo bash -s' < scripts/vm-haertung.sh      (dann dasselbe für .212)
+#   ssh <user>@<vm> 'sudo bash -s' < scripts/vm-haertung.sh      (dann dasselbe für weitere VMs)
 # Danach (Updates brauchen Neustart): LawNet-VM `sudo reboot`, anschließend homelab-backend auf Hermes neu starten.
 set -e
 export DEBIAN_FRONTEND=noninteractive
@@ -20,7 +20,7 @@ systemd-run --on-active=180 --unit=ufw-notbremse /usr/sbin/ufw --force disable >
 ufw --force reset >/dev/null
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
-ufw allow from 192.168.178.0/24 comment LAN >/dev/null
+ufw allow from "${LAN_NETZ:?LAN_NETZ setzen, z. B. 192.0.2.0/24}" comment LAN >/dev/null
 ufw allow from 172.16.0.0/12 comment "Docker-Netze" >/dev/null
 ufw --force enable | tail -1
 apt-get update -qq

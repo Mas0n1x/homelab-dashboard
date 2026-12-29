@@ -79,11 +79,23 @@ export function BackupCenterCard() {
                 </button>
               ) : undefined}
             />
+            {data?.host && (
+              <Zeile
+                name="Ganzer Server (verschlüsselt, extern)"
+                breit="sm:col-span-2"
+                status={data.host.status}
+                zeilen={[
+                  `Letzte: ${zeit(data.host.letzte)}${data.host.mb ? ` · ${groesse(data.host.mb * 1024 ** 2)}` : ''}`,
+                  data.host.ziel && `Ziel: ${data.host.ziel}`,
+                ]}
+              />
+            )}
             {px.gaeste.map(g => (
               <Zeile
                 key={g.vmid}
                 // Ein einzelner Rest in der letzten Reihe füllt die ganze Breite.
-                breit="sm:[&:last-child:nth-child(even)]:col-span-2"
+                // Die Sicherungs-Kacheln darüber sind volle Reihen und verschieben gerade/ungerade.
+                breit={data?.host ? 'sm:[&:last-child:nth-child(odd)]:col-span-2' : 'sm:[&:last-child:nth-child(even)]:col-span-2'}
                 name={`${g.name} (${g.vmid})`}
                 status={g.status}
                 zeilen={[

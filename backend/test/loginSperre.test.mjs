@@ -12,9 +12,9 @@ const sperre = await import('../src/services/loginSperre.js');
 const db = initDatabase();
 
 test('Migrationen laufen genau einmal', () => {
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM schema_migrations').get().n, 2);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM schema_migrations').get().n, 3);
   initDatabase();
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM schema_migrations').get().n, 2);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM schema_migrations').get().n, 3);
 });
 
 test('Sperre beginnt nach sechs Fehlversuchen und wächst', () => {

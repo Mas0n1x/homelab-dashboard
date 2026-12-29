@@ -62,3 +62,43 @@ test('Anmeldung, Geräteliste und neue Einstellungen', async () => {
   assert.equal(abmelden.status, 200);
   assert.equal((await fetch(`${B}/auth/sessions`, { headers: auth })).status, 401);
 });
+
+const anmelden = (password, kopf = {}) => fetch(`${B}/auth/login`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json', 'X-HD-Auth': '1', ...kopf },
+  body: JSON.stringify({ username: 'admin', password }),
+});
+
+test('Mit Passkey reicht das Passwort nicht, ein Notfallcode gilt einmal', async () => {
+  const { initDatabase } = await import('../src/services/database.js');
+  const { neueCodes } = await import('../src/services/passkeys.js');
+  const db = initDatabase();
+  const { id } = db.prepare("SELECT id FROM users WHERE username = 'admin'").get();
+  db.prepare("INSERT INTO passkeys (id, user_id, public_key, rp_id, name) VALUES ('t', ?, x'00', 'dash.example', 'Test')").run(id);
+  const [code] = neueCodes(id);
+
+  const erste = await (await anmelden('test-passwort-123')).json();
+  assert.equal(erste.zweiterFaktor, true);
+  assert.equal(erste.accessToken, undefined);
+  const zweiter = (body) => fetch(`${B}/auth/login/zweiter`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-HD-Auth': '1' }, body: JSON.stringify(body) });
+  assert.equal((await zweiter({ ticket: erste.ticket, code: 'aaaaa-aaaaa' })).status, 401);
+  assert.equal((await zweiter({ ticket: 'erfunden', code })).status, 401);
+  const ok = await zweiter({ ticket: erste.ticket, code });
+  assert.equal(ok.status, 200);
+  assert.ok((await ok.json()).accessToken);
+  assert.equal((await zweiter({ ticket: erste.ticket, code })).status, 401);
+  db.prepare('DELETE FROM passkeys').run();
+  db.prepare('DELETE FROM passkey_codes').run();
+});
+
+test('Fremde Fehlversuche sperren ein bekanntes Gerät nicht aus', async () => {
+  const erste = await anmelden('test-passwort-123', { 'X-Real-IP': '10.0.0.1' });
+  const geraet = erste.headers.getSetCookie().find((c) => c.startsWith('hd_geraet=')).split(';')[0];
+  for (let i = 0; i < 14; i++) await anmelden('falsch', { 'X-Real-IP': `10.1.0.${i}` });
+  assert.equal((await anmelden('test-passwort-123', { 'X-Real-IP': '10.0.0.2' })).status, 429);
+  assert.equal((await anmelden('test-passwort-123', { 'X-Real-IP': '10.0.0.3', Cookie: geraet })).status, 200);
+});
+
+test('Große Anfragen werden ohne Anmeldung abgewiesen', async () => {
+  const r = await anmelden('x'.repeat(200_000));
+  assert.equal(r.status, 413);
+});

@@ -77,7 +77,7 @@ export async function discoverServices(serverId = 'local') {
 
   // Host für die anklickbaren Service-URLs: echter Host des jeweiligen Servers
   // (lokal = Pi-LAN-IP, remote = dessen öffentliche IP) statt hardcoded.
-  const host = serverManager.getConnection(serverId)?.config?.host || '192.168.2.103';
+  const host = serverManager.getConnection(serverId)?.config?.host || 'localhost';
 
   // Öffentliche Hostnamen aus dem Cloudflare-Tunnel — nur für den Pi (der
   // einzige Server hinter diesem Tunnel). Bei Ausfall: leere Tabelle, dann
@@ -230,7 +230,7 @@ function detectSameNetworkUrl(ports, containerHost) {
   return `${protocol}://${containerHost}:${port.PrivatePort}`;
 }
 
-function detectUrlFromPorts(ports, host = '192.168.2.103') {
+function detectUrlFromPorts(ports, host = 'localhost') {
   if (!ports || ports.length === 0) return null;
 
   const publicPorts = ports.filter(p => p.PublicPort && !DB_PORTS.has(p.PrivatePort));

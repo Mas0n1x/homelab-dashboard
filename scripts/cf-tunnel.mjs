@@ -5,7 +5,7 @@
 // Ingress-Regeln liegen also in der Cloud und werden per API **als Ganzes
 // ersetzt**. Ein Fehlgriff nimmt alle Domains gleichzeitig offline (darunter
 // lawnet.dev und das Portfolio). Jede Regel enthält außerdem die LAN-IP des
-// Pi (`http://192.168.2.67:<port>`) – zieht der Pi in ein anderes Netz, sind
+// Pi (`http://192.0.2.10:<port>`) – zieht der Pi in ein anderes Netz, sind
 // alle Domains tot, bis die IP in jeder Regel getauscht ist.
 //
 // Dieses Skript macht genau das sicher: sichern, anzeigen, gezielt patchen,
@@ -32,11 +32,11 @@
 //
 // Ohne --apply ist alles ein Dry-Run mit Diff. Beispiel Umzug:
 //   node cf-tunnel.mjs backup
-//   node cf-tunnel.mjs set-ip 192.168.2.67 192.168.178.50 --apply
+//   node cf-tunnel.mjs set-ip 192.0.2.10 192.0.2.50 --apply
 //
 // Beispiel SSH-Zugang über den Tunnel (dann per
 // `cloudflared access ssh --hostname ssh.mas0n1x.site` erreichbar):
-//   node cf-tunnel.mjs add ssh.mas0n1x.site ssh://192.168.2.67:22 --apply
+//   node cf-tunnel.mjs add ssh.mas0n1x.site ssh://192.0.2.10:22 --apply
 //   node cf-tunnel.mjs dns ssh.mas0n1x.site --apply
 // ⚠️ Danach in Cloudflare Zero Trust eine Access-Policy auf den Hostname legen,
 //    sonst darf jeder den SSH-Port über den Tunnel erreichen.

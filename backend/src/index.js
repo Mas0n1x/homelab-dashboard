@@ -88,22 +88,23 @@ app.post('/api/bots/:bot/webhook/github', express.json({ limit: '5mb', verify: (
 // Business-Events aus Portfolio/SaleNet (öffentlich, per Bearer-Token gesichert)
 app.post('/api/bots/:bot/events', express.json({ limit: '2mb' }), createBotEventsIngest());
 
+// Ohne Anmeldung nur kleine Anfragen; die großen (Mail-Anhänge) erst danach.
+const jsonKlein = express.json({ limit: '64kb' });
+const jsonParser = express.json({ limit: '48mb' });
 // Uploads kommen als roher Body. Ohne diese Ausnahme schluckt der JSON-Parser
 // hochgeladene .json-Dateien, und gespeichert würde eine leere Datei.
-const jsonParser = express.json({ limit: '48mb' });
 const ROH_UPLOADS = new Set(['/api/files/upload', '/api/mail/upload']);
-app.use((req, res, next) => (ROH_UPLOADS.has(req.path) ? next() : jsonParser(req, res, next)));
 
 // Public routes (no auth required)
 // Nur-Lese-Zugang für die Bot-Runtime im Compose-Netz (eigenes Token, kein Konto)
 app.get('/api/intern/server-status', botServerStatus);
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', jsonKlein, authRoutes);
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 // Mail inbound webhook (auth via webhook secret, not JWT)
-import { handleInboundMail } from './routes/mailInbound.js';
-app.post('/api/mail/inbound', express.json({ limit: '25mb' }), handleInboundMail);
+import { handleInboundMail, pruefeWebhookSchluessel } from './routes/mailInbound.js';
+app.post('/api/mail/inbound', pruefeWebhookSchluessel, express.json({ limit: '25mb' }), handleInboundMail);
 
 // Etsy-Rückruf: Etsy schickt den Browser hierher, ohne Bearer-Token. Muss
 // deshalb VOR der Anmelde-Middleware stehen; abgesichert über den
@@ -115,6 +116,7 @@ app.use('/api/share', sharePublicRoutes);
 
 // Auth middleware for all other /api routes
 app.use('/api', authenticateToken);
+app.use((req, res, next) => (ROH_UPLOADS.has(req.path) ? next() : jsonParser(req, res, next)));
 app.use('/api', protokolliereAenderungen);
 
 // Protected routes

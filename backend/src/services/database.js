@@ -46,7 +46,7 @@ export function initDatabase() {
     const glancesUrl = process.env.GLANCES_URL || 'http://host.docker.internal:61208';
     db.prepare(
       'INSERT INTO servers (id, name, host, is_local, glances_url, docker_socket) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run('local', 'Raspberry Pi 5', '192.168.2.103', 1, glancesUrl, '/var/run/docker.sock');
+    ).run('local', 'Raspberry Pi 5', 'localhost', 1, glancesUrl, '/var/run/docker.sock');
   }
 
   // Migrate mail credentials to multi-account table

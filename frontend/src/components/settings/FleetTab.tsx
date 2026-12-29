@@ -168,7 +168,7 @@ export function FleetTab() {
             </div>
             <div>
               <label className="text-xs text-white/55 block mb-1.5">Host / IP</label>
-              <input className="glass-input w-full" placeholder="z.B. 188.34.130.109" value={serverForm.host} onChange={e => setServerForm(f => ({ ...f, host: e.target.value }))} />
+              <input className="glass-input w-full" placeholder="z.B. 203.0.113.10" value={serverForm.host} onChange={e => setServerForm(f => ({ ...f, host: e.target.value }))} />
             </div>
           </div>
           <div>

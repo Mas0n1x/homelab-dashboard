@@ -11,9 +11,38 @@ import { logAudit } from '../services/audit.js';
 import { clientIp } from '../middleware/clientIp.js';
 import { schliesseSitzungen, schliesseSitzung } from '../services/sitzungen.js';
 import { sperrSekunden, merkeFehlversuch, loescheFehlversuche, wartezeitText } from '../services/loginSperre.js';
+import * as passkeys from '../services/passkeys.js';
+import { merkeGeraet, istBekanntesGeraet } from '../middleware/bekanntesGeraet.js';
 import { istBrowser, setzeCookie, loescheCookie, tokenAusCookie } from '../middleware/sitzungsCookie.js';
 
 const router = Router();
+
+// Stellt nach bestandener Anmeldung die Sitzung aus.
+function meldeAn(req, res, user, weg) {
+  loescheFehlversuche(clientIp(req), user.username);
+  const db = getDb();
+
+  // Meldet sich derselbe Browser erneut an, ersetzt das seine alte Sitzung.
+  const bisher = tokenAusCookie(req);
+  if (bisher) authService.revokeRefreshToken(bisher);
+
+  const refreshToken = authService.generateRefreshToken();
+  const sitzung = authService.storeRefreshToken(user.id, refreshToken, { geraet: req.headers['user-agent'], ip: clientIp(req) });
+  const accessToken = authService.generateAccessToken(user, sitzung);
+
+  const setupCompleted = db.prepare("SELECT value FROM settings WHERE key = 'setup_completed'").get();
+
+  logAudit('auth.login', user.username, weg ? { zweiterFaktor: weg } : null, user.id);
+
+  setzeCookie(req, res, refreshToken);
+  merkeGeraet(req, res, user);
+  res.json({
+    accessToken,
+    ...(istBrowser(req) ? {} : { refreshToken }),
+    user: { id: user.id, username: user.username },
+    setupCompleted: setupCompleted?.value === 'true',
+  });
+}
 
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
@@ -23,7 +52,8 @@ router.post('/login', async (req, res) => {
     if (!username || !password) {
       return res.status(400).json({ error: 'Benutzername und Passwort erforderlich' });
     }
-    const warten = sperrSekunden(ip, username);
+    // Für bekannte Geräte zählt nur die IP, sonst sperrt ein Fremder den Besitzer aus.
+    const warten = sperrSekunden(ip, istBekanntesGeraet(req, username) ? null : username);
     if (warten > 0) {
       res.set('Retry-After', String(warten));
       return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${wartezeitText(warten)} erneut versuchen.` });
@@ -44,31 +74,95 @@ router.post('/login', async (req, res) => {
       logAudit('auth.login_failed', user.username, { ip }, user.id);
       return res.status(401).json({ error: 'Ungültige Anmeldedaten' });
     }
-    loescheFehlversuche(ip, username);
 
-    // Meldet sich derselbe Browser erneut an, ersetzt das seine alte Sitzung.
-    const bisher = tokenAusCookie(req);
-    if (bisher) authService.revokeRefreshToken(bisher);
-
-    const refreshToken = authService.generateRefreshToken();
-    const sitzung = authService.storeRefreshToken(user.id, refreshToken, { geraet: req.headers['user-agent'], ip });
-    const accessToken = authService.generateAccessToken(user, sitzung);
-
-    const setupCompleted = db.prepare("SELECT value FROM settings WHERE key = 'setup_completed'").get();
-
-    logAudit('auth.login', user.username, null, user.id);
-
-    setzeCookie(req, res, refreshToken);
-    res.json({
-      accessToken,
-      ...(istBrowser(req) ? {} : { refreshToken }),
-      user: { id: user.id, username: user.username },
-      setupCompleted: setupCompleted?.value === 'true',
-    });
+    if (passkeys.istAktiv(user.id)) {
+      return res.json({ zweiterFaktor: true, ...(await passkeys.beginneAnmeldung(user, req)) });
+    }
+    meldeAn(req, res, user);
   } catch (error) {
     console.error('Login error:', error.message);
     res.status(500).json({ error: 'Interner Serverfehler' });
   }
+});
+
+// POST /api/auth/login/zweiter — Passkey oder Notfallcode nach richtigem Passwort
+router.post('/login/zweiter', async (req, res) => {
+  try {
+    const ip = clientIp(req);
+    const { ticket, response, code } = req.body || {};
+    const t = passkeys.ticket(ticket, 'anmeldung');
+    const user = t && getDb().prepare('SELECT * FROM users WHERE id = ?').get(t.userId);
+    if (!user) return res.status(401).json({ error: 'Anmeldung abgelaufen, bitte erneut mit Passwort beginnen', neu: true });
+
+    const warten = sperrSekunden(ip, null);
+    if (warten > 0) return res.status(429).json({ error: `Zu viele Fehlversuche. Bitte in ${wartezeitText(warten)} erneut versuchen.` });
+
+    const ok = code ? passkeys.loeseCodeEin(user.id, code) : await passkeys.pruefePasskey(t, response);
+    if (!ok) {
+      merkeFehlversuch(ip, user.username);
+      passkeys.zaehleVersuch(ticket);
+      logAudit('auth.login_failed', user.username, { ip, zweiterFaktor: code ? 'code' : 'passkey' }, user.id);
+      return res.status(401).json({ error: code ? 'Notfallcode ungültig' : 'Passkey nicht erkannt' });
+    }
+    passkeys.verbrauche(ticket);
+    meldeAn(req, res, user, code ? 'code' : 'passkey');
+  } catch (error) {
+    console.error('Zweiter Faktor:', error.message);
+    res.status(500).json({ error: 'Interner Serverfehler' });
+  }
+});
+
+// ── Passkeys verwalten ──
+// Jede Änderung verlangt das Passwort: eine gestohlene Sitzung allein soll keinen
+// eigenen Passkey hinterlegen oder den zweiten Faktor abschalten können.
+// Falsches Passwort ist 403, damit die Oberfläche nicht die Sitzung erneuert.
+async function mitPasswort(req, res) {
+  const user = getDb().prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (await authService.verifyPassword(String(req.body?.password || ''), user.password_hash)) return user;
+  res.status(403).json({ error: 'Passwort ist falsch' });
+  return null;
+}
+
+router.get('/passkeys', authenticateToken, (req, res) => {
+  res.json({ passkeys: passkeys.liste(req.user.id), codes: passkeys.offeneCodes(req.user.id) });
+});
+
+router.post('/passkeys/start', authenticateToken, async (req, res) => {
+  const user = await mitPasswort(req, res);
+  if (!user) return;
+  const start = await passkeys.beginneRegistrierung(user, req);
+  if (!start) return res.status(400).json({ error: 'Passkeys funktionieren nur über HTTPS (dash-Adresse), nicht über eine IP' });
+  res.json(start);
+});
+
+router.post('/passkeys/finish', authenticateToken, async (req, res) => {
+  try {
+    const { ticket, response, name } = req.body || {};
+    const t = passkeys.ticket(ticket, 'registrierung');
+    if (!t || t.userId !== req.user.id) return res.status(400).json({ error: 'Vorgang abgelaufen, bitte erneut starten' });
+    passkeys.verbrauche(ticket);
+    const ergebnis = await passkeys.schliesseRegistrierungAb(t, response, name);
+    logAudit('auth.passkey_added', req.user.username, null, req.user.id);
+    res.json(ergebnis);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+router.post('/passkeys/codes', authenticateToken, async (req, res) => {
+  const user = await mitPasswort(req, res);
+  if (!user) return;
+  if (!passkeys.istAktiv(user.id)) return res.status(409).json({ error: 'Erst einen Passkey anlegen' });
+  logAudit('auth.passkey_codes', user.username, null, user.id);
+  res.json({ codes: passkeys.neueCodes(user.id) });
+});
+
+router.post('/passkeys/:id/entfernen', authenticateToken, async (req, res) => {
+  const user = await mitPasswort(req, res);
+  if (!user) return;
+  if (!passkeys.entferne(user.id, req.params.id)) return res.status(404).json({ error: 'Passkey nicht gefunden' });
+  logAudit('auth.passkey_removed', user.username, null, user.id);
+  res.json({ ok: true });
 });
 
 // POST /api/auth/refresh

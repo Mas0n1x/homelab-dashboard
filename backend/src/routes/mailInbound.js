@@ -19,16 +19,16 @@ function secretMatches(provided) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// Läuft vor dem Einlesen: ohne Schlüssel wird gar nicht erst ein großer Body angenommen.
+export function pruefeWebhookSchluessel(req, res, next) {
+  if (!WEBHOOK_SECRET) return res.status(503).json({ error: 'Mail-Webhook nicht konfiguriert (MAIL_WEBHOOK_SECRET fehlt)' });
+  if (!secretMatches(req.headers['x-webhook-secret'])) return res.status(401).json({ error: 'Unauthorized' });
+  next();
+}
+
 export async function handleInboundMail(req, res) {
   try {
-    if (!WEBHOOK_SECRET) {
-      return res.status(503).json({ error: 'Mail-Webhook nicht konfiguriert (MAIL_WEBHOOK_SECRET fehlt)' });
-    }
-    if (!secretMatches(req.headers['x-webhook-secret'])) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-
-    const { from, to, subject, rawEmail } = req.body;
+    const { from, to, subject, rawEmail } = req.body || {};
     if (!to || !rawEmail) {
       return res.status(400).json({ error: 'to and rawEmail required' });
     }

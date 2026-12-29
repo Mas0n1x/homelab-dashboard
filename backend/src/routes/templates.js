@@ -4,18 +4,21 @@
  * Licensed under the MIT License.
  */
 import { Router } from 'express';
+import crypto from 'crypto';
 import { getDb } from '../services/database.js';
 import serverManager from '../services/serverManager.js';
 
 const router = Router();
 
+const mitPasswort = (zeile) => zeile.replace(/changeme/g, () => crypto.randomBytes(15).toString('base64url'));
+
 // Default templates
 const DEFAULT_TEMPLATES = [
   { id: 'tpl-nginx', name: 'Nginx', description: 'Webserver & Reverse Proxy', image: 'nginx:alpine', ports: ['80:80', '443:443'], env: [], volumes: [], restart_policy: 'unless-stopped', category: 'Web' },
-  { id: 'tpl-postgres', name: 'PostgreSQL', description: 'Relationale Datenbank', image: 'postgres:16-alpine', ports: ['5432:5432'], env: ['POSTGRES_PASSWORD=changeme', 'POSTGRES_DB=mydb'], volumes: ['pgdata:/var/lib/postgresql/data'], restart_policy: 'unless-stopped', category: 'Datenbank' },
-  { id: 'tpl-redis', name: 'Redis', description: 'In-Memory Cache & Message Broker', image: 'redis:alpine', ports: ['6379:6379'], env: [], volumes: ['redis-data:/data'], restart_policy: 'unless-stopped', category: 'Datenbank' },
-  { id: 'tpl-mariadb', name: 'MariaDB', description: 'MySQL-kompatibler Datenbankserver', image: 'mariadb:11', ports: ['3306:3306'], env: ['MARIADB_ROOT_PASSWORD=changeme', 'MARIADB_DATABASE=mydb'], volumes: ['mariadb-data:/var/lib/mysql'], restart_policy: 'unless-stopped', category: 'Datenbank' },
-  { id: 'tpl-mongo', name: 'MongoDB', description: 'NoSQL Datenbank', image: 'mongo:7', ports: ['27017:27017'], env: [], volumes: ['mongo-data:/data/db'], restart_policy: 'unless-stopped', category: 'Datenbank' },
+  { id: 'tpl-postgres', name: 'PostgreSQL', description: 'Relationale Datenbank', image: 'postgres:16-alpine', ports: ['127.0.0.1:5432:5432'], env: ['POSTGRES_PASSWORD=changeme', 'POSTGRES_DB=mydb'], volumes: ['pgdata:/var/lib/postgresql/data'], restart_policy: 'unless-stopped', category: 'Datenbank' },
+  { id: 'tpl-redis', name: 'Redis', description: 'In-Memory Cache & Message Broker', image: 'redis:alpine', ports: ['127.0.0.1:6379:6379'], env: [], volumes: ['redis-data:/data'], restart_policy: 'unless-stopped', category: 'Datenbank' },
+  { id: 'tpl-mariadb', name: 'MariaDB', description: 'MySQL-kompatibler Datenbankserver', image: 'mariadb:11', ports: ['127.0.0.1:3306:3306'], env: ['MARIADB_ROOT_PASSWORD=changeme', 'MARIADB_DATABASE=mydb'], volumes: ['mariadb-data:/var/lib/mysql'], restart_policy: 'unless-stopped', category: 'Datenbank' },
+  { id: 'tpl-mongo', name: 'MongoDB', description: 'NoSQL Datenbank', image: 'mongo:7', ports: ['127.0.0.1:27017:27017'], env: [], volumes: ['mongo-data:/data/db'], restart_policy: 'unless-stopped', category: 'Datenbank' },
   { id: 'tpl-portainer', name: 'Portainer', description: 'Docker Management UI', image: 'portainer/portainer-ce:latest', ports: ['9443:9443'], env: [], volumes: ['/var/run/docker.sock:/var/run/docker.sock', 'portainer-data:/data'], restart_policy: 'always', category: 'Management' },
   { id: 'tpl-uptime-kuma', name: 'Uptime Kuma', description: 'Self-hosted Monitoring', image: 'louislam/uptime-kuma:latest', ports: ['3001:3001'], env: [], volumes: ['uptime-kuma:/app/data'], restart_policy: 'unless-stopped', category: 'Monitoring' },
   { id: 'tpl-grafana', name: 'Grafana', description: 'Metriken & Dashboards', image: 'grafana/grafana:latest', ports: ['3000:3000'], env: [], volumes: ['grafana-data:/var/lib/grafana'], restart_policy: 'unless-stopped', category: 'Monitoring' },
@@ -32,7 +35,8 @@ router.get('/', (req, res) => {
     volumes: JSON.parse(t.volumes || '[]'),
     isCustom: true,
   }));
-  const all = [...DEFAULT_TEMPLATES.map(t => ({ ...t, isCustom: false })), ...custom];
+  // Jeder Abruf schlägt ein frisches Passwort vor; es steht im Formular zum Kopieren.
+  const all = [...DEFAULT_TEMPLATES.map(t => ({ ...t, env: t.env.map(mitPasswort), isCustom: false })), ...custom];
   res.json(all);
 });
 
@@ -60,6 +64,7 @@ router.post('/:id/deploy', async (req, res) => {
 
     const { containerName, ports, env, volumes, restart_policy, image } = req.body;
     if (!image || !containerName) return res.status(400).json({ error: 'Image and name required' });
+    if ((env || []).some(e => /=changeme$/i.test(e))) return res.status(400).json({ error: 'Bitte ein eigenes Passwort statt "changeme" setzen' });
 
     // Pull image first
     await new Promise((resolve, reject) => {
@@ -73,11 +78,15 @@ router.post('/:id/deploy', async (req, res) => {
     const exposedPorts = {};
     const portBindings = {};
     (ports || []).forEach(p => {
-      const [hostPort, containerPort] = p.split(':');
+      // "Port:Port" oder "Adresse:Port:Port"
+      const teile = p.split(':');
+      const containerPort = teile.pop();
+      const hostPort = teile.pop();
+      const hostIp = teile.join(':');
       const proto = containerPort.includes('/') ? '' : '/tcp';
       const key = containerPort.includes('/') ? containerPort : `${containerPort}${proto}`;
       exposedPorts[key] = {};
-      portBindings[key] = [{ HostPort: hostPort }];
+      portBindings[key] = [{ HostPort: hostPort, ...(hostIp ? { HostIp: hostIp } : {}) }];
     });
 
     // Parse volumes

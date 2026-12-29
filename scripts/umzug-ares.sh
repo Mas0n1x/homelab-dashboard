@@ -21,13 +21,13 @@
 set -u
 HERMES=Masons-VPS
 ARES=ares
-HERMES_IP=188.34.130.109
-ARES_IP=192.168.178.94
+HERMES_IP=${HERMES_IP:?HERMES_IP setzen}
+ARES_IP=${ARES_IP:?ARES_IP setzen}
 DIR=/srv/homelab-dashboard
 COMPOSE="docker compose -f docker-compose.ares.yml"
 VOLS="homelab-data bot-runtime-data stalwart-data"
 # Tunnel-Endpunkte, die auf Ares umgehängt werden: user@ip|sudo-Präfix
-TUNNELHOSTS=("root@192.168.178.210|" "max@192.168.178.211|sudo" "max@192.168.178.212|sudo")
+read -ra TUNNELHOSTS <<< "${TUNNELHOSTS:?TUNNELHOSTS setzen, z. B. 'root@host| user@host|sudo'}"
 
 ok()   { echo "  ✔ $*"; }
 fail() { echo "  ✘ $*"; FEHLER=1; }
@@ -98,9 +98,9 @@ tunnel() {
   echo "== Tunnel-Ports auf Ares (erwartet 2222 2223 2224 2225 61209 61210 61211 61212) =="
   ssh $ARES "ss -ltn | grep -o '172.20.0.1:[0-9]*' | sort"
   echo "== Hermes-Eintrag von 'lokal' auf 'remote' (Docker/Glances über seine öffentliche Adresse) =="
-  ssh $ARES "docker exec -i -w /app homelab-backend node -" <<'JS'
+  ssh $ARES "docker exec -i -e HERMES_IP=$HERMES_IP -w /app homelab-backend node -" <<'JS'
 const D = require('better-sqlite3'); const db = new D('/app/data/dashboard.db');
-const r = db.prepare("UPDATE servers SET is_local=0, docker_socket=NULL, ssh_host=?, ssh_port=22, ssh_user='root', ssh_key_path='/app/ssh/id_ed25519', glances_url=replace(glances_url,'host.docker.internal',?) WHERE id='local'").run('188.34.130.109','188.34.130.109');
+const r = db.prepare("UPDATE servers SET is_local=0, docker_socket=NULL, ssh_host=?, ssh_port=22, ssh_user='root', ssh_key_path='/app/ssh/id_ed25519', glances_url=replace(glances_url,'host.docker.internal',?) WHERE id='local'").run(process.env.HERMES_IP,process.env.HERMES_IP);
 console.log('Zeilen geändert:', r.changes);
 JS
   ssh $ARES "docker restart homelab-backend >/dev/null && echo 'Backend neu gestartet'"

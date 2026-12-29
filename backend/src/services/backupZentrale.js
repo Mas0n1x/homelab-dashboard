@@ -5,6 +5,7 @@
  */
 // Ein Blick auf alle Sicherungen: Dashboard samt Bot-Datenbanken, Off-Site-Kopie
 // und die Proxmox-Sicherungen der VMs und Container.
+import { readFileSync } from 'fs';
 import { getDb } from './database.js';
 import { getBackupSchedule, getOffsiteConfig, getOffsiteStatus } from './backup.js';
 import { begleiter } from './backupDateien.js';
@@ -86,7 +87,20 @@ async function proxmoxStand() {
   };
 }
 
+// Die verschlüsselte Sicherung des ganzen Rechners läuft außerhalb des Containers
+// (restic per Cron) und hinterlegt ihr Ergebnis als kleine Statusdatei unter /srv.
+const HOST_STATUS = () => process.env.HOST_BACKUP_STATUS || '/host/srv/_status/offsite.json';
+
+export function hostSicherung(datei = HOST_STATUS()) {
+  let roh;
+  try { roh = JSON.parse(readFileSync(datei, 'utf8')); } catch { return null; }
+  const zeit = Date.parse(roh.zeit);
+  if (!Number.isFinite(zeit)) return null;
+  const status = !roh.ok ? 'fehler' : (stundenSeit(zeit) > GAST_UEBERFAELLIG_STUNDEN ? 'ueberfaellig' : 'ok');
+  return { status, letzte: new Date(zeit).toISOString(), mb: Number(roh.mb) || null, ziel: String(roh.ziel || '').slice(0, 60) || null };
+}
+
 export async function backupZentrale() {
   const proxmox = await proxmoxStand().catch((e) => ({ konfiguriert: true, gaeste: [], fehler: e.message }));
-  return { dashboard: dashboardStand(), proxmox };
+  return { dashboard: dashboardStand(), host: hostSicherung(), proxmox };
 }

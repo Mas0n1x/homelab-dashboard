@@ -41,8 +41,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 90s
-    # Docker fragte einen toten DNS-Server (192.168.178.2); direkt Fritzbox, Ausweich Cloudflare
-    dns: [192.168.178.1, 1.1.1.1]
+    # Eigener DNS aus der .env (LAN_DNS, z. B. der Router), Ausweich Cloudflare
+    dns: ["${LAN_DNS:-9.9.9.9}", 1.1.1.1]
     restart: unless-stopped
     logging: *default-logging
     environment:
@@ -131,8 +131,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 90s
-    # Docker fragte einen toten DNS-Server (192.168.178.2); direkt Fritzbox, Ausweich Cloudflare
-    dns: [192.168.178.1, 1.1.1.1]
+    # Eigener DNS aus der .env (LAN_DNS, z. B. der Router), Ausweich Cloudflare
+    dns: ["${LAN_DNS:-9.9.9.9}", 1.1.1.1]
     restart: unless-stopped
     logging: *default-logging
     environment:

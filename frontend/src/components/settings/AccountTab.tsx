@@ -14,6 +14,7 @@ import { beendeSitzung } from '@/lib/session';
 import * as api from '@/lib/api';
 import { SectionHeader } from './ui';
 import { SessionsCard } from './SessionsCard';
+import { PasskeyCard } from './PasskeyCard';
 
 export function AccountTab() {
   const router = useRouter();
@@ -81,6 +82,7 @@ export function AccountTab() {
           </div>
         </div>
       </GlassCard>
+      <PasskeyCard />
       <SessionsCard />
     </>
   );
